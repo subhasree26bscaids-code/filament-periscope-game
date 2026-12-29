@@ -20,12 +20,18 @@ filament-periscope-game/
 `-- README.md
 ```
 
-Select **Play** to enter Level 1, a safe training lab with on-screen objectives. Move to the marked pad, rotate the two periscopes to route the beam, activate switch A, then pass through Door A to the marked exit. Move Kestrel along the lab corridors with WASD or the arrow keys. Later signals add the patrolling red security drone and sparking electric floor; contact restarts the current signal and closes its doors. Activate a nearby switch with **E** or click its panel while standing beside it; each switch controls its matching lettered door. The switch readout and door lighting show their current state. Click a mirror on the canvas or its **TURN** control to rotate it; press **1–5** to rotate a numbered mirror. Each mirror shows its diagonal and, when hit by the beam, its outgoing direction. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
+Select **Play** to enter Level 1, a safe training lab with on-screen objectives. Move to the marked pad, rotate the two periscopes to route the beam, activate switch A, then pass through Door A to the marked exit. Move Kestrel along the lab corridors with WASD or the arrow keys. Later signals add patrolling red security drones and sparking electric floors; contact restarts the current signal and closes its doors. Activate a nearby switch with **E** or click its panel while standing beside it; each switch controls its matching lettered door. The switch readout and door lighting show their current state. Click a mirror on the canvas or its **TURN** control to rotate it; press **1–5** to rotate a numbered mirror. Each mirror shows its diagonal and, when hit by the beam, its outgoing direction. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
 
 ## Level 2 walkthrough
 
 Route the beam through relay **E3**, then **C2**, and into the south receiver at **G02**. The five-mirror solution is: `1 /`, `2 \`, `3 /`, `4 \`, `5 \`. This sends the beam north from F3, west from C3, south from C1, east from E1, and south from E2.
 
 After the beam locks, reach switch A at **F2** to open Door A at **E4**. Cross that door and the east platform to switch B at **D6**; it opens Door B at **B6**. Follow the corridor north through Door B to the exit at **A6**. Avoid the electric floor at **F5** and the sealed pressure crate at **D5**.
+
+## Level 3 stealth route
+
+The north receiver is at **A01**. The five-mirror solution is `1 \`, `2 /`, `3 \`, `4 /`, `5 \`. Two security drones follow the red dashed patrol tracks, and three electric floors are at **F1**, **F5**, and **E5**. Any drone or hazard contact restarts the entire signal and closes Door A.
+
+After routing the beam, move left twice from **G4** to **G2** and press **E** to activate nearby switch A at **F2**. Return right to **G4** and wait until drone 2 leaves **F4**; then go north through **F4** and Door A at **E4** to the exit at **D4**. Take your time—contact resets the beam objective too.
 
 The canvas uses `requestAnimationFrame` for its signal animation, resizes with the board, and pauses when the tab is hidden or reduced motion is enabled.

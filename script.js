@@ -38,12 +38,21 @@ const SECURITY_PATROL_ROUTE = [
   { x: 4, y: 1 },
   { x: 3, y: 1 },
 ];
+const LEVEL_THREE_PATROL_ROUTE = [
+  { x: 1, y: 4 },
+  { x: 1, y: 5 },
+  { x: 2, y: 5 },
+  { x: 3, y: 5 },
+  { x: 2, y: 4 },
+];
+const SECURITY_PATROL_ROUTES = [SECURITY_PATROL_ROUTE, LEVEL_THREE_PATROL_ROUTE];
 const PLAYER_COLLISION_HALF_SIZE = 0.36;
 const SECURITY_DRONE_RADIUS = 0.2;
 const SECURITY_PATROL_STEP_DURATION = 1.1;
 const TRAINING_MOVE_TARGET = { x: 3, y: 5 };
 const TRAINING_EXIT = { x: 3, y: 3 };
 const LEVEL_TWO_EXIT = { x: 5, y: 0 };
+const LEVEL_THREE_EXIT = { x: 3, y: 3 };
 const TRAINING_OBJECTIVES = {
   move: {
     step: "01 / 05",
@@ -103,6 +112,28 @@ const LEVEL_TWO_OBJECTIVES = {
     instruction: "Both relays are lit, both gates are open, and the exit is reached. Continue to Signal 03.",
   },
 };
+const LEVEL_THREE_OBJECTIVES = {
+  puzzle: {
+    step: "01 / 03",
+    label: "ROUTE WITHOUT DETECTION",
+    instruction: "Light the north receiver. Avoid both patrols and all live floors; any contact restarts the signal.",
+  },
+  switch: {
+    step: "02 / 03",
+    label: "OPEN THE RETURN GATE",
+    instruction: "Move left twice from G4 to G2; press E beside switch A at F2. Watch drone 2.",
+  },
+  exit: {
+    step: "03 / 03",
+    label: "ESCAPE UNDETECTED",
+    instruction: "Use the east corridor to reach F4, then pass Door A at E4 and exit at D4 without contact.",
+  },
+  complete: {
+    step: "COMPLETE",
+    label: "SIGNAL 03 COMPLETE",
+    instruction: "The receiver is lit and Kestrel reached the exit without detection. Expedition complete.",
+  },
+};
 
 const missions = [
   {
@@ -141,9 +172,13 @@ const missions = [
     title: "HOME, IN THE DARK",
     depth: "1,240 M",
     receiverTitle: "A light that knows your name.",
-    description: "One final path through the dark. Take the long way home.",
+    description: "Two patrol drones and three electric floors guard the return route. Light the receiver, open Door A, and escape without contact.",
     source: { x: 0, y: 4, direction: "right" },
     target: { edge: "top", x: 0, y: 0 },
+    hazards: [
+      { x: 0, y: 5, type: "electric floor" },
+      { x: 4, y: 4, type: "electric floor" },
+    ],
     mirrors: [
       { x: 2, y: 4, orientation: "/", solution: "\\" },
       { x: 2, y: 6, orientation: "\\", solution: "/" },
@@ -203,12 +238,14 @@ let hoveredMirrorIndex = -1;
 let focusedMirrorIndex = -1;
 let trainingStep = "move";
 let levelTwoStep = "";
-const securityDrone = {
+let levelThreeStep = "";
+const securityDrones = SECURITY_PATROL_ROUTES.map((route) => ({
+  route,
   routeIndex: 0,
   moveElapsed: 0,
-  x: SECURITY_PATROL_ROUTE[0].x,
-  y: SECURITY_PATROL_ROUTE[0].y,
-};
+  x: route[0].x,
+  y: route[0].y,
+}));
 const player = {
   x: 3,
   y: 6,
@@ -236,18 +273,32 @@ function isLevelTwoMission() {
   return missionIndex === 1;
 }
 
+function isLevelThreeMission() {
+  return missionIndex === 2;
+}
+
 function getActiveLabDoors() {
-  return isTrainingMission() ? LAB_DOORS.filter((door) => door.id === "A") : LAB_DOORS;
+  return isTrainingMission() || isLevelThreeMission()
+    ? LAB_DOORS.filter((door) => door.id === "A")
+    : LAB_DOORS;
 }
 
 function getActiveLabSwitches() {
-  return isTrainingMission()
+  return isTrainingMission() || isLevelThreeMission()
     ? LAB_SWITCHES.filter((labSwitch) => labSwitch.id === "A")
     : LAB_SWITCHES;
 }
 
 function getActiveLabHazards() {
-  return isTrainingMission() ? [] : LAB_HAZARDS;
+  if (isTrainingMission()) return [];
+  return isLevelThreeMission()
+    ? [...LAB_HAZARDS, ...getMission().hazards]
+    : LAB_HAZARDS;
+}
+
+function getActiveSecurityDrones() {
+  if (isTrainingMission()) return [];
+  return isLevelThreeMission() ? securityDrones : securityDrones.slice(0, 1);
 }
 
 function getMissionObstacles() {
@@ -294,6 +345,20 @@ function canPlayerMoveTo(targetX, targetY) {
       levelTwoStep !== "exit" ||
       player.x !== exitDoor.x ||
       player.y !== exitDoor.y
+    ) {
+      return false;
+    }
+  }
+  if (
+    isLevelThreeMission() &&
+    targetX === LEVEL_THREE_EXIT.x &&
+    targetY === LEVEL_THREE_EXIT.y
+  ) {
+    const returnDoor = getLabDoor("A");
+    if (
+      levelThreeStep !== "exit" ||
+      player.x !== returnDoor.x ||
+      player.y !== returnDoor.y
     ) {
       return false;
     }
@@ -519,6 +584,11 @@ function drawLaboratory(cellSize) {
   getActiveLabDoors().forEach((door) => drawLabDoor(door, cellSize));
   getActiveLabSwitches().forEach((labSwitch) => drawLabSwitch(labSwitch, cellSize));
   getActiveLabHazards().forEach((hazard) => drawElectricHazard(hazard, cellSize, animationTime));
+  if (isLevelThreeMission()) {
+    getActiveSecurityDrones().forEach((drone, index) => {
+      drawSecurityPatrolRoute(drone.route, cellSize, index);
+    });
+  }
   if (isTrainingMission()) {
     drawMissionExit(
       TRAINING_EXIT,
@@ -545,7 +615,36 @@ function drawLaboratory(cellSize) {
     } else if (levelTwoStep === "exit") {
       drawTrainingMarker(LEVEL_TWO_EXIT, "GO", cellSize, animationTime);
     }
+  } else if (isLevelThreeMission()) {
+    drawMissionExit(
+      LEVEL_THREE_EXIT,
+      cellSize,
+      levelThreeStep === "exit" || levelThreeStep === "complete",
+    );
+    if (levelThreeStep === "switch") {
+      drawTrainingMarker(LAB_SWITCHES[0], "A", cellSize, animationTime);
+    } else if (levelThreeStep === "exit") {
+      drawTrainingMarker(LEVEL_THREE_EXIT, "GO", cellSize, animationTime);
+    }
   }
+}
+
+function drawSecurityPatrolRoute(route, cellSize, index) {
+  context.save();
+  context.beginPath();
+  route.forEach((point, pointIndex) => {
+    const centerX = (point.x + 0.5) * cellSize;
+    const centerY = (point.y + 0.5) * cellSize;
+    if (pointIndex === 0) context.moveTo(centerX, centerY);
+    else context.lineTo(centerX, centerY);
+  });
+  context.closePath();
+  context.strokeStyle =
+    index === 0 ? "rgba(255, 79, 103, 0.32)" : "rgba(255, 153, 100, 0.3)";
+  context.lineWidth = Math.max(1, cellSize * 0.022);
+  context.setLineDash([cellSize * 0.1, cellSize * 0.08]);
+  context.stroke();
+  context.restore();
 }
 
 function drawTrainingMarker(target, label, cellSize, time) {
@@ -638,9 +737,9 @@ function drawElectricHazard(hazard, cellSize, time) {
   context.restore();
 }
 
-function drawSecurityDrone(cellSize, time) {
-  const centerX = (securityDrone.x + 0.5) * cellSize;
-  const centerY = (securityDrone.y + 0.5) * cellSize;
+function drawSecurityDrone(drone, cellSize, time, index) {
+  const centerX = (drone.x + 0.5) * cellSize;
+  const centerY = (drone.y + 0.5) * cellSize;
   const pulse = 0.82 + (Math.sin(time * 5) + 1) * 0.09;
   const radius = Math.min(cellSize * 0.22, 10);
 
@@ -666,6 +765,13 @@ function drawSecurityDrone(cellSize, time) {
   context.shadowColor = "#ff6475";
   context.shadowBlur = radius;
   context.fill();
+  if (isLevelThreeMission()) {
+    context.font = `600 ${Math.max(6, cellSize * 0.1)}px "DM Mono", monospace`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillStyle = "#fff0eb";
+    context.fillText(String(index + 1), centerX + radius * 1.25, centerY - radius * 1.25);
+  }
   context.restore();
 }
 
@@ -1288,7 +1394,9 @@ function drawBoard(trace = currentTrace, time = animationTime) {
     drawPeriscopeMirror(mirror, index, cellSize, time, hit);
   });
 
-  if (!isTrainingMission()) drawSecurityDrone(cellSize, time);
+  getActiveSecurityDrones().forEach((drone, index) => {
+    drawSecurityDrone(drone, cellSize, time, index);
+  });
   drawTravelingSignal(trace.points, time, cellSize);
   if (started) drawSurveyDrone(cellSize, time);
 }
@@ -1443,7 +1551,7 @@ function drawSurveyDrone(cellSize, time) {
 
 function updateGame(deltaTime) {
   animationTime += deltaTime;
-  if (!isTrainingMission()) updateSecurityDrone(deltaTime);
+  if (!isTrainingMission()) updateSecurityDrones(deltaTime);
 
   mirrors.forEach((mirror) => {
     const targetAngle = getMirrorAngle(mirror.orientation);
@@ -1481,20 +1589,20 @@ function updateGame(deltaTime) {
   }
 }
 
-function updateSecurityDrone(deltaTime) {
-  securityDrone.moveElapsed += deltaTime;
-  while (securityDrone.moveElapsed >= SECURITY_PATROL_STEP_DURATION) {
-    securityDrone.moveElapsed -= SECURITY_PATROL_STEP_DURATION;
-    securityDrone.routeIndex =
-      (securityDrone.routeIndex + 1) % SECURITY_PATROL_ROUTE.length;
-  }
+function updateSecurityDrones(deltaTime) {
+  getActiveSecurityDrones().forEach((drone) => {
+    drone.moveElapsed += deltaTime;
+    while (drone.moveElapsed >= SECURITY_PATROL_STEP_DURATION) {
+      drone.moveElapsed -= SECURITY_PATROL_STEP_DURATION;
+      drone.routeIndex = (drone.routeIndex + 1) % drone.route.length;
+    }
 
-  const start = SECURITY_PATROL_ROUTE[securityDrone.routeIndex];
-  const end =
-    SECURITY_PATROL_ROUTE[(securityDrone.routeIndex + 1) % SECURITY_PATROL_ROUTE.length];
-  const progress = securityDrone.moveElapsed / SECURITY_PATROL_STEP_DURATION;
-  securityDrone.x = start.x + (end.x - start.x) * progress;
-  securityDrone.y = start.y + (end.y - start.y) * progress;
+    const start = drone.route[drone.routeIndex];
+    const end = drone.route[(drone.routeIndex + 1) % drone.route.length];
+    const progress = drone.moveElapsed / SECURITY_PATROL_STEP_DURATION;
+    drone.x = start.x + (end.x - start.x) * progress;
+    drone.y = start.y + (end.y - start.y) * progress;
+  });
 }
 
 function resolveThreatContact() {
@@ -1517,13 +1625,16 @@ function resolveThreatContact() {
     return true;
   }
 
-  const droneContact =
-    Math.abs(playerCenterX - (securityDrone.x + 0.5)) <
-      PLAYER_COLLISION_HALF_SIZE + SECURITY_DRONE_RADIUS &&
-    Math.abs(playerCenterY - (securityDrone.y + 0.5)) <
-      PLAYER_COLLISION_HALF_SIZE + SECURITY_DRONE_RADIUS;
-  if (droneContact) {
-    restartAfterContact("Security drone contact. Signal restarted.");
+  const hitDrone = getActiveSecurityDrones().find(
+    (drone) =>
+      Math.abs(playerCenterX - (drone.x + 0.5)) <
+        PLAYER_COLLISION_HALF_SIZE + SECURITY_DRONE_RADIUS &&
+      Math.abs(playerCenterY - (drone.y + 0.5)) <
+        PLAYER_COLLISION_HALF_SIZE + SECURITY_DRONE_RADIUS,
+  );
+  if (hitDrone) {
+    const droneNumber = String(securityDrones.indexOf(hitDrone) + 1).padStart(2, "0");
+    restartAfterContact(`Security drone ${droneNumber} detected Kestrel. Signal restarted.`);
     return true;
   }
 
@@ -1572,6 +1683,20 @@ function updateMissionProgress() {
       levelTwoStep = "complete";
     }
     objective = LEVEL_TWO_OBJECTIVES[levelTwoStep];
+  } else if (isLevelThreeMission()) {
+    previousStep = levelThreeStep;
+    if (levelThreeStep === "puzzle" && solved) {
+      levelThreeStep = "switch";
+    } else if (levelThreeStep === "switch" && getLabDoor("A").open) {
+      levelThreeStep = "exit";
+    } else if (
+      levelThreeStep === "exit" &&
+      player.x === LEVEL_THREE_EXIT.x &&
+      player.y === LEVEL_THREE_EXIT.y
+    ) {
+      levelThreeStep = "complete";
+    }
+    objective = LEVEL_THREE_OBJECTIVES[levelThreeStep];
   } else {
     cells.trainingObjective.hidden = true;
     return;
@@ -1580,7 +1705,11 @@ function updateMissionProgress() {
   cells.trainingObjective.hidden = false;
   cells.trainingStep.textContent = `${objective.step} · ${objective.label}`;
   cells.trainingInstruction.textContent = objective.instruction;
-  const currentStep = isTrainingMission() ? trainingStep : levelTwoStep;
+  const currentStep = isTrainingMission()
+    ? trainingStep
+    : isLevelTwoMission()
+      ? levelTwoStep
+      : levelThreeStep;
   if (isTrainingMission() || currentStep !== previousStep) {
     setStatus(objective.instruction, currentStep === "complete" ? "success" : "");
   }
@@ -1589,10 +1718,12 @@ function updateMissionProgress() {
 }
 
 function updateNextButton() {
-  const isGuidedMission = isTrainingMission() || isLevelTwoMission();
+  const isGuidedMission =
+    isTrainingMission() || isLevelTwoMission() || isLevelThreeMission();
   const objectiveComplete =
     (isTrainingMission() && trainingStep === "complete") ||
-    (isLevelTwoMission() && levelTwoStep === "complete");
+    (isLevelTwoMission() && levelTwoStep === "complete") ||
+    (isLevelThreeMission() && levelThreeStep === "complete");
   const waitingForExit = isGuidedMission && !objectiveComplete;
   const finalMission = missionIndex === missions.length - 1;
 
@@ -1698,8 +1829,12 @@ function toggleLabSwitch(index) {
     setStatus("Follow the receiver and gate objectives before using this switch.");
     return;
   }
+  if (isLevelThreeMission() && (levelThreeStep !== "switch" || labSwitch.id !== "A")) {
+    setStatus("Light the receiver before using switch A.");
+    return;
+  }
   if (
-    (isTrainingMission() || isLevelTwoMission()) &&
+    (isTrainingMission() || isLevelTwoMission() || isLevelThreeMission()) &&
     Math.abs(labSwitch.x - Math.round(player.x)) +
       Math.abs(labSwitch.y - Math.round(player.y)) >
       1
@@ -2072,6 +2207,8 @@ function renderMission() {
   const mission = getMission();
   trainingStep = isTrainingMission() ? "move" : "";
   levelTwoStep = isLevelTwoMission() ? "puzzle" : "";
+  levelThreeStep = isLevelThreeMission() ? "puzzle" : "";
+  levelThreeStep = isLevelThreeMission() ? "puzzle" : "";
   mirrors = mission.mirrors.map((mirror) => ({
     ...mirror,
     angle: getMirrorAngle(mirror.orientation),
@@ -2094,10 +2231,12 @@ function renderMission() {
   player.moving = false;
   player.moveQueue = [];
   player.tilt = 0;
-  securityDrone.routeIndex = 0;
-  securityDrone.moveElapsed = 0;
-  securityDrone.x = SECURITY_PATROL_ROUTE[0].x;
-  securityDrone.y = SECURITY_PATROL_ROUTE[0].y;
+  securityDrones.forEach((drone) => {
+    drone.routeIndex = 0;
+    drone.moveElapsed = 0;
+    drone.x = drone.route[0].x;
+    drone.y = drone.route[0].y;
+  });
 
   cells.panelLabel.textContent = isTrainingMission()
     ? mission.title
