@@ -31,7 +31,16 @@ const LAB_SWITCHES = [
   { id: "A", x: 1, y: 5, doorId: "A" },
   { id: "B", x: 5, y: 3, doorId: "B" },
 ];
+const LAB_HAZARDS = [{ x: 4, y: 5, type: "electric floor" }];
+const SECURITY_PATROL_ROUTE = [
+  { x: 3, y: 0 },
+  { x: 4, y: 0 },
+  { x: 4, y: 1 },
+  { x: 3, y: 1 },
+];
 const PLAYER_COLLISION_HALF_SIZE = 0.36;
+const SECURITY_DRONE_RADIUS = 0.2;
+const SECURITY_PATROL_STEP_DURATION = 1.1;
 
 const missions = [
   {
@@ -124,6 +133,12 @@ let previousFrameTime = 0;
 let animationFrameId = null;
 let hoveredMirrorIndex = -1;
 let focusedMirrorIndex = -1;
+const securityDrone = {
+  routeIndex: 0,
+  moveElapsed: 0,
+  x: SECURITY_PATROL_ROUTE[0].x,
+  y: SECURITY_PATROL_ROUTE[0].y,
+};
 const player = {
   x: 3,
   y: 6,
@@ -294,6 +309,7 @@ function setStatus(message, kind = "") {
   cells.statusText.textContent = message;
   cells.status.classList.toggle("is-success", kind === "success");
   cells.status.classList.toggle("is-loop", kind === "loop");
+  cells.status.classList.toggle("is-danger", kind === "danger");
 }
 
 function drawRoundedRectangle(x, y, width, height, radius) {
@@ -349,6 +365,72 @@ function drawLaboratory(cellSize) {
 
   LAB_DOORS.forEach((door) => drawLabDoor(door, cellSize));
   LAB_SWITCHES.forEach((labSwitch) => drawLabSwitch(labSwitch, cellSize));
+  LAB_HAZARDS.forEach((hazard) => drawElectricHazard(hazard, cellSize, animationTime));
+}
+
+function drawElectricHazard(hazard, cellSize, time) {
+  const centerX = (hazard.x + 0.5) * cellSize;
+  const centerY = (hazard.y + 0.5) * cellSize;
+  const pulse = 0.68 + (Math.sin(time * 7) + 1) * 0.12;
+
+  context.save();
+  context.fillStyle = `rgba(255, 79, 103, ${0.1 * pulse})`;
+  context.fillRect(hazard.x * cellSize, hazard.y * cellSize, cellSize, cellSize);
+  context.strokeStyle = `rgba(255, 111, 126, ${pulse})`;
+  context.lineWidth = Math.max(1.5, cellSize * 0.035);
+  context.setLineDash([cellSize * 0.07, cellSize * 0.06]);
+  context.strokeRect(
+    hazard.x * cellSize + cellSize * 0.08,
+    hazard.y * cellSize + cellSize * 0.08,
+    cellSize * 0.84,
+    cellSize * 0.84,
+  );
+  context.setLineDash([]);
+
+  context.beginPath();
+  context.moveTo(centerX + cellSize * 0.09, centerY - cellSize * 0.25);
+  context.lineTo(centerX - cellSize * 0.08, centerY + cellSize * 0.02);
+  context.lineTo(centerX + cellSize * 0.06, centerY + cellSize * 0.02);
+  context.lineTo(centerX - cellSize * 0.08, centerY + cellSize * 0.25);
+  context.strokeStyle = "#ffd7dc";
+  context.lineWidth = Math.max(2, cellSize * 0.055);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.shadowColor = "#ff5268";
+  context.shadowBlur = cellSize * 0.16;
+  context.stroke();
+  context.restore();
+}
+
+function drawSecurityDrone(cellSize, time) {
+  const centerX = (securityDrone.x + 0.5) * cellSize;
+  const centerY = (securityDrone.y + 0.5) * cellSize;
+  const pulse = 0.82 + (Math.sin(time * 5) + 1) * 0.09;
+  const radius = Math.min(cellSize * 0.22, 10);
+
+  context.save();
+  context.beginPath();
+  context.arc(centerX, centerY, radius * 1.7, 0, Math.PI * 2);
+  context.fillStyle = `rgba(255, 67, 88, ${0.12 * pulse})`;
+  context.shadowColor = "#ff4358";
+  context.shadowBlur = radius * 2;
+  context.fill();
+
+  context.beginPath();
+  context.arc(centerX, centerY, radius, 0, Math.PI * 2);
+  context.fillStyle = "#542634";
+  context.fill();
+  context.strokeStyle = "#ff7180";
+  context.lineWidth = 1.5;
+  context.stroke();
+
+  context.beginPath();
+  context.arc(centerX, centerY, radius * 0.38, 0, Math.PI * 2);
+  context.fillStyle = "#fff0eb";
+  context.shadowColor = "#ff6475";
+  context.shadowBlur = radius;
+  context.fill();
+  context.restore();
 }
 
 function drawLabDoor(door, cellSize) {
@@ -930,6 +1012,7 @@ function drawBoard(trace = currentTrace, time = animationTime) {
     drawPeriscopeMirror(mirror, index, cellSize, time, hit);
   });
 
+  drawSecurityDrone(cellSize, time);
   drawTravelingSignal(trace.points, time, cellSize);
   if (started) drawSurveyDrone(cellSize, time);
 }
@@ -1084,6 +1167,7 @@ function drawSurveyDrone(cellSize, time) {
 
 function updateGame(deltaTime) {
   animationTime += deltaTime;
+  updateSecurityDrone(deltaTime);
 
   mirrors.forEach((mirror) => {
     const targetAngle = getMirrorAngle(mirror.orientation);
@@ -1098,13 +1182,18 @@ function updateGame(deltaTime) {
     }
   });
 
-  if (!player.moving) return;
+  if (!player.moving) {
+    resolveThreatContact();
+    return;
+  }
 
   player.moveElapsed = Math.min(player.moveElapsed + deltaTime, PLAYER_MOVE_DURATION);
   const progress = player.moveElapsed / PLAYER_MOVE_DURATION;
   const easedProgress = progress * progress * (3 - 2 * progress);
   player.x = player.startX + (player.targetX - player.startX) * easedProgress;
   player.y = player.startY + (player.targetY - player.startY) * easedProgress;
+
+  if (resolveThreatContact()) return;
 
   if (progress === 1) {
     player.x = player.targetX;
@@ -1113,6 +1202,58 @@ function updateGame(deltaTime) {
     player.tilt = 0;
     if (!startNextPlayerMove()) updatePlayerReadout();
   }
+}
+
+function updateSecurityDrone(deltaTime) {
+  securityDrone.moveElapsed += deltaTime;
+  while (securityDrone.moveElapsed >= SECURITY_PATROL_STEP_DURATION) {
+    securityDrone.moveElapsed -= SECURITY_PATROL_STEP_DURATION;
+    securityDrone.routeIndex =
+      (securityDrone.routeIndex + 1) % SECURITY_PATROL_ROUTE.length;
+  }
+
+  const start = SECURITY_PATROL_ROUTE[securityDrone.routeIndex];
+  const end =
+    SECURITY_PATROL_ROUTE[(securityDrone.routeIndex + 1) % SECURITY_PATROL_ROUTE.length];
+  const progress = securityDrone.moveElapsed / SECURITY_PATROL_STEP_DURATION;
+  securityDrone.x = start.x + (end.x - start.x) * progress;
+  securityDrone.y = start.y + (end.y - start.y) * progress;
+}
+
+function resolveThreatContact() {
+  const playerCenterX = player.x + 0.5;
+  const playerCenterY = player.y + 0.5;
+  const hitHazard = LAB_HAZARDS.some((hazard) => {
+    const overlapsX =
+      playerCenterX + PLAYER_COLLISION_HALF_SIZE > hazard.x &&
+      playerCenterX - PLAYER_COLLISION_HALF_SIZE < hazard.x + 1;
+    const overlapsY =
+      playerCenterY + PLAYER_COLLISION_HALF_SIZE > hazard.y &&
+      playerCenterY - PLAYER_COLLISION_HALF_SIZE < hazard.y + 1;
+    return overlapsX && overlapsY;
+  });
+
+  if (hitHazard) {
+    restartAfterContact("Electric floor contacted. Signal restarted.");
+    return true;
+  }
+
+  const droneContact =
+    Math.abs(playerCenterX - (securityDrone.x + 0.5)) <
+      PLAYER_COLLISION_HALF_SIZE + SECURITY_DRONE_RADIUS &&
+    Math.abs(playerCenterY - (securityDrone.y + 0.5)) <
+      PLAYER_COLLISION_HALF_SIZE + SECURITY_DRONE_RADIUS;
+  if (droneContact) {
+    restartAfterContact("Security drone contact. Signal restarted.");
+    return true;
+  }
+
+  return false;
+}
+
+function restartAfterContact(message) {
+  renderMission();
+  setStatus(message, "danger");
 }
 
 function renderGame() {
@@ -1154,6 +1295,7 @@ function beginPlayerMove(dx, dy) {
     player.tilt = 0;
     updatePlayerReadout();
     updateBoard();
+    resolveThreatContact();
   }
 
   return true;
@@ -1551,6 +1693,10 @@ function renderMission() {
   player.moving = false;
   player.moveQueue = [];
   player.tilt = 0;
+  securityDrone.routeIndex = 0;
+  securityDrone.moveElapsed = 0;
+  securityDrone.x = SECURITY_PATROL_ROUTE[0].x;
+  securityDrone.y = SECURITY_PATROL_ROUTE[0].y;
 
   cells.panelLabel.textContent = `SIGNAL ${String(missionIndex + 1).padStart(2, "0")} — ${mission.title}`;
   cells.coordinates.textContent = `DEPTH ${mission.depth}`;

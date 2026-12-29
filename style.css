@@ -751,6 +751,11 @@ body.is-title-screen {
   color: var(--amber);
 }
 
+.beam-status.is-danger,
+.beam-status.is-danger .status-spark {
+  color: #ff8794;
+}
+
 .panel-hint {
   color: var(--faint);
   font-size: 8px;
