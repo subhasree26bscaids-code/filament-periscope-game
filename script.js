@@ -23,6 +23,14 @@ const LAB_OBJECTS = new Map([
   ["5,6", "battery stack"],
   ["6,6", "storage cabinet"],
 ]);
+const LAB_DOORS = [
+  { id: "A", x: 3, y: 4, open: false },
+  { id: "B", x: 5, y: 1, open: false },
+];
+const LAB_SWITCHES = [
+  { id: "A", x: 1, y: 5, doorId: "A" },
+  { id: "B", x: 5, y: 3, doorId: "B" },
+];
 const PLAYER_COLLISION_HALF_SIZE = 0.36;
 
 const missions = [
@@ -137,7 +145,16 @@ function getMission() {
 
 function isWalkable(x, y) {
   if (x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return false;
-  return LAB_LAYOUT[y][x] !== "W" && !LAB_OBJECTS.has(`${x},${y}`);
+  const doorIsClosed = LAB_DOORS.some(
+    (door) => door.x === x && door.y === y && !door.open,
+  );
+  return LAB_LAYOUT[y][x] !== "W" && !LAB_OBJECTS.has(`${x},${y}`) && !doorIsClosed;
+}
+
+function getLabDoor(doorId) {
+  const door = LAB_DOORS.find((item) => item.id === doorId);
+  if (!door) throw new Error(`No laboratory door is assigned to ${doorId}.`);
+  return door;
 }
 
 function canPlayerMoveTo(targetX, targetY) {
@@ -329,6 +346,98 @@ function drawLaboratory(cellSize) {
       }
     }
   }
+
+  LAB_DOORS.forEach((door) => drawLabDoor(door, cellSize));
+  LAB_SWITCHES.forEach((labSwitch) => drawLabSwitch(labSwitch, cellSize));
+}
+
+function drawLabDoor(door, cellSize) {
+  const left = door.x * cellSize;
+  const top = door.y * cellSize;
+  const inset = cellSize * 0.08;
+
+  context.save();
+  if (door.open) {
+    context.strokeStyle = "rgba(98, 255, 225, 0.78)";
+    context.lineWidth = Math.max(1.5, cellSize * 0.045);
+    context.strokeRect(left + inset, top + inset, cellSize - inset * 2, cellSize - inset * 2);
+    context.fillStyle = "rgba(98, 255, 225, 0.24)";
+    context.shadowColor = "#62ffe1";
+    context.shadowBlur = 8;
+    context.fillRect(left + inset, top + cellSize * 0.82, cellSize - inset * 2, cellSize * 0.06);
+    context.shadowBlur = 0;
+    context.fillStyle = "#aafff4";
+  } else {
+    const panel = context.createLinearGradient(left, top, left + cellSize, top);
+    panel.addColorStop(0, "#243d4d");
+    panel.addColorStop(0.5, "#536b74");
+    panel.addColorStop(1, "#1b3444");
+    drawRoundedRectangle(
+      left + inset,
+      top + inset,
+      cellSize - inset * 2,
+      cellSize - inset * 2,
+      cellSize * 0.06,
+    );
+    context.fillStyle = panel;
+    context.fill();
+    context.strokeStyle = "rgba(255, 195, 106, 0.82)";
+    context.lineWidth = Math.max(1, cellSize * 0.03);
+    context.stroke();
+    context.fillStyle = "rgba(12, 29, 40, 0.52)";
+    context.fillRect(left + cellSize * 0.2, top + cellSize * 0.35, cellSize * 0.6, cellSize * 0.06);
+    context.fillRect(left + cellSize * 0.2, top + cellSize * 0.57, cellSize * 0.6, cellSize * 0.06);
+    context.fillStyle = "#ffd07e";
+  }
+
+  context.font = `600 ${Math.max(7, cellSize * 0.18)}px "DM Mono", monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText(door.open ? `OPEN ${door.id}` : `LOCK ${door.id}`, left + cellSize / 2, top + cellSize * 0.22);
+  context.restore();
+}
+
+function drawLabSwitch(labSwitch, cellSize) {
+  const door = getLabDoor(labSwitch.doorId);
+  const left = labSwitch.x * cellSize;
+  const top = labSwitch.y * cellSize;
+  const inset = cellSize * 0.18;
+  const active = door.open;
+
+  context.save();
+  drawRoundedRectangle(
+    left + inset,
+    top + inset,
+    cellSize - inset * 2,
+    cellSize - inset * 2,
+    cellSize * 0.1,
+  );
+  context.fillStyle = active ? "#123e3d" : "#27313a";
+  context.fill();
+  context.strokeStyle = active ? "rgba(98, 255, 225, 0.9)" : "rgba(255, 195, 106, 0.76)";
+  context.lineWidth = Math.max(1.2, cellSize * 0.04);
+  context.stroke();
+
+  const trackY = top + cellSize * 0.58;
+  context.fillStyle = active ? "rgba(98, 255, 225, 0.35)" : "rgba(255, 195, 106, 0.25)";
+  drawRoundedRectangle(left + cellSize * 0.3, trackY - cellSize * 0.07, cellSize * 0.4, cellSize * 0.14, cellSize * 0.07);
+  context.fill();
+
+  const knobX = left + cellSize * (active ? 0.64 : 0.36);
+  context.beginPath();
+  context.arc(knobX, trackY, Math.max(2, cellSize * 0.09), 0, Math.PI * 2);
+  context.fillStyle = active ? "#aafff4" : "#ffd07e";
+  context.shadowColor = context.fillStyle;
+  context.shadowBlur = active ? 9 : 5;
+  context.fill();
+  context.shadowBlur = 0;
+
+  context.font = `600 ${Math.max(7, cellSize * 0.15)}px "DM Mono", monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = active ? "#b8fff5" : "#ffe0a8";
+  context.fillText(`SW ${labSwitch.id}`, left + cellSize / 2, top + cellSize * 0.33);
+  context.restore();
 }
 
 function drawCorridorTile(x, y, cellSize) {
@@ -1070,10 +1179,44 @@ function movePlayer(dx, dy) {
   beginPlayerMove(dx, dy);
 }
 
+function toggleLabSwitch(index) {
+  if (!started) return;
+
+  const labSwitch = LAB_SWITCHES[index];
+  if (!labSwitch) return;
+
+  const door = getLabDoor(labSwitch.doorId);
+  door.open = !door.open;
+  updateBoard();
+  setStatus(
+    `Switch ${labSwitch.id} ${door.open ? "activated" : "deactivated"}. Door ${door.id} is ${door.open ? "open" : "closed"}.`,
+  );
+}
+
+function useNearbySwitch() {
+  const x = player.moving ? player.targetX : Math.round(player.x);
+  const y = player.moving ? player.targetY : Math.round(player.y);
+  const switchIndex = LAB_SWITCHES.findIndex(
+    (labSwitch) => Math.abs(labSwitch.x - x) + Math.abs(labSwitch.y - y) <= 1,
+  );
+
+  if (switchIndex === -1) {
+    setStatus("No switch in reach. Move next to a switch and press E.");
+    return;
+  }
+
+  toggleLabSwitch(switchIndex);
+}
+
 function handlePlayerKeydown(event) {
   if (!started || event.altKey || event.ctrlKey || event.metaKey) return;
 
   const key = event.key.toLowerCase();
+  if (key === "e") {
+    event.preventDefault();
+    useNearbySwitch();
+    return;
+  }
 
   // Number keys 1-9 rotate the matching mirror directly
   if (/^[1-9]$/.test(key) && !solved) {
@@ -1245,6 +1388,15 @@ function getMirrorAtPoint(clientX, clientY) {
   return closestIndex;
 }
 
+function getSwitchAtPoint(clientX, clientY) {
+  const bounds = cells.canvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return -1;
+
+  const x = Math.floor(((clientX - bounds.left) / bounds.width) * BOARD_SIZE);
+  const y = Math.floor(((clientY - bounds.top) / bounds.height) * BOARD_SIZE);
+  return LAB_SWITCHES.findIndex((labSwitch) => labSwitch.x === x && labSwitch.y === y);
+}
+
 function setHoveredMirror(index) {
   if (hoveredMirrorIndex === index) return;
   hoveredMirrorIndex = index;
@@ -1347,7 +1499,13 @@ function handleCanvasClick(event) {
   if (!started || solved) return;
 
   const index = getMirrorAtPoint(event.clientX, event.clientY);
-  if (index !== -1) toggleMirror(index);
+  if (index !== -1) {
+    toggleMirror(index);
+    return;
+  }
+
+  const switchIndex = getSwitchAtPoint(event.clientX, event.clientY);
+  if (switchIndex !== -1) toggleLabSwitch(switchIndex);
 }
 
 function handleCanvasPointerMove(event) {
@@ -1355,7 +1513,14 @@ function handleCanvasPointerMove(event) {
     setHoveredMirror(-1);
     return;
   }
-  setHoveredMirror(getMirrorAtPoint(event.clientX, event.clientY));
+
+  const mirrorIndex = getMirrorAtPoint(event.clientX, event.clientY);
+  const switchIndex = getSwitchAtPoint(event.clientX, event.clientY);
+  setHoveredMirror(mirrorIndex);
+  cells.canvas.classList.toggle(
+    "is-hovering-mirror",
+    mirrorIndex !== -1 || switchIndex !== -1,
+  );
 }
 
 function handleCanvasPointerLeave() {
@@ -1371,6 +1536,9 @@ function renderMission() {
   }));
   hoveredMirrorIndex = -1;
   focusedMirrorIndex = -1;
+  LAB_DOORS.forEach((door) => {
+    door.open = false;
+  });
   cells.canvas.classList.remove("is-hovering-mirror");
   solved = false;
   player.x = 3;

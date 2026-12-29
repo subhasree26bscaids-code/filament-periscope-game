@@ -20,6 +20,6 @@ filament-periscope-game/
 `-- README.md
 ```
 
-Select **Play** to start the first signal. Move the Kestrel survey drone along the shared lab corridors with WASD or the arrow keys. Walls and equipment block movement. Click a mirror on the canvas or its **TURN** control to rotate it; press **1–5** to rotate a numbered mirror. Each mirror shows its diagonal and, when hit by the beam, its outgoing direction. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
+Select **Play** to start the first signal. Move the Kestrel survey drone along the shared lab corridors with WASD or the arrow keys. Walls, equipment, and closed doors block movement. Activate a nearby switch with **E**, or click its panel; each switch controls its matching lettered door. The switch readout and door lighting show their current state. Click a mirror on the canvas or its **TURN** control to rotate it; press **1–5** to rotate a numbered mirror. Each mirror shows its diagonal and, when hit by the beam, its outgoing direction. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
 
 The canvas uses `requestAnimationFrame` for its signal animation, resizes with the board, and pauses when the tab is hidden or reduced motion is enabled.
