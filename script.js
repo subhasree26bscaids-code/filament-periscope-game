@@ -1,6 +1,28 @@
 "use strict";
 
 const BOARD_SIZE = 7;
+const LAB_LAYOUT = [
+  "RWRFFFW",
+  "RWRRRRR",
+  "RRRWWRW",
+  "RRRRRRR",
+  "RRRRRPW",
+  "RRRRRRW",
+  "RRRRWWW",
+];
+const LAB_OBJECTS = new Map([
+  ["1,0", "console"],
+  ["1,1", "utility cabinet"],
+  ["3,2", "workbench"],
+  ["4,2", "workbench"],
+  ["6,0", "cooling rack"],
+  ["6,2", "server rack"],
+  ["6,4", "wall terminal"],
+  ["6,5", "pipe manifold"],
+  ["4,6", "supply crate"],
+  ["5,6", "battery stack"],
+  ["6,6", "storage cabinet"],
+]);
 
 const missions = [
   {
@@ -108,6 +130,11 @@ function getMission() {
   return missions[missionIndex];
 }
 
+function isWalkable(x, y) {
+  if (x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return false;
+  return LAB_LAYOUT[y][x] !== "W";
+}
+
 function getDirectionVector(direction) {
   if (direction === "right") return { dx: 1, dy: 0 };
   if (direction === "left") return { dx: -1, dy: 0 };
@@ -205,6 +232,190 @@ function drawRoundedRectangle(x, y, width, height, radius) {
   context.closePath();
 }
 
+function drawLaboratory(cellSize) {
+  for (let y = 0; y < BOARD_SIZE; y += 1) {
+    for (let x = 0; x < BOARD_SIZE; x += 1) {
+      const tile = LAB_LAYOUT[y][x];
+      const left = x * cellSize;
+      const top = y * cellSize;
+
+      if (tile === "W") {
+        context.fillStyle = "#071522";
+      } else if (tile === "P") {
+        context.fillStyle = "#103247";
+      } else if (tile === "F") {
+        context.fillStyle = (x + y) % 2 === 0 ? "#0a1d2b" : "#0b2030";
+      } else {
+        context.fillStyle = (x + y) % 2 === 0 ? "#0c2636" : "#0d2939";
+      }
+      context.fillRect(left, top, cellSize, cellSize);
+
+      context.strokeStyle =
+        tile === "R"
+          ? "rgba(109, 212, 228, 0.2)"
+          : "rgba(110, 188, 213, 0.12)";
+      context.lineWidth = 1;
+      context.strokeRect(left + 0.5, top + 0.5, cellSize - 1, cellSize - 1);
+
+      if (tile === "R") {
+        drawCorridorTile(x, y, cellSize);
+      } else if (tile === "F") {
+        drawFloorTile(left, top, cellSize, x, y);
+      } else if (tile === "P") {
+        drawPlatform(left, top, cellSize);
+      } else {
+        drawWallEquipment(left, top, cellSize, LAB_OBJECTS.get(`${x},${y}`));
+      }
+    }
+  }
+}
+
+function drawCorridorTile(x, y, cellSize) {
+  const centerX = (x + 0.5) * cellSize;
+  const centerY = (y + 0.5) * cellSize;
+  const directions = [
+    { x: 0, y: -1 },
+    { x: 1, y: 0 },
+    { x: 0, y: 1 },
+    { x: -1, y: 0 },
+  ];
+
+  context.beginPath();
+  directions.forEach((direction) => {
+    if (!isWalkable(x + direction.x, y + direction.y)) return;
+    context.moveTo(centerX, centerY);
+    context.lineTo(
+      centerX + direction.x * cellSize * 0.5,
+      centerY + direction.y * cellSize * 0.5,
+    );
+  });
+  context.strokeStyle = "rgba(68, 209, 220, 0.18)";
+  context.lineWidth = Math.max(2, cellSize * 0.11);
+  context.lineCap = "butt";
+  context.stroke();
+
+  context.beginPath();
+  context.arc(centerX, centerY, Math.max(1.2, cellSize * 0.035), 0, Math.PI * 2);
+  context.fillStyle = "rgba(112, 240, 233, 0.4)";
+  context.fill();
+}
+
+function drawFloorTile(left, top, cellSize, x, y) {
+  const inset = cellSize * 0.12;
+  const screwRadius = Math.max(0.7, cellSize * 0.018);
+  const offset = cellSize * 0.09;
+
+  context.strokeStyle = "rgba(121, 180, 205, 0.13)";
+  context.lineWidth = 1;
+  context.strokeRect(left + inset, top + inset, cellSize - inset * 2, cellSize - inset * 2);
+
+  context.fillStyle = (x + y) % 2 === 0 ? "rgba(145, 204, 221, 0.32)" : "rgba(145, 204, 221, 0.2)";
+  [
+    [left + offset, top + offset],
+    [left + cellSize - offset, top + offset],
+    [left + offset, top + cellSize - offset],
+    [left + cellSize - offset, top + cellSize - offset],
+  ].forEach(([screwX, screwY]) => {
+    context.beginPath();
+    context.arc(screwX, screwY, screwRadius, 0, Math.PI * 2);
+    context.fill();
+  });
+}
+
+function drawPlatform(left, top, cellSize) {
+  const inset = cellSize * 0.1;
+  const platform = context.createLinearGradient(left, top, left + cellSize, top + cellSize);
+  platform.addColorStop(0, "#1b5368");
+  platform.addColorStop(0.48, "#12394f");
+  platform.addColorStop(1, "#0b263b");
+
+  drawRoundedRectangle(
+    left + inset,
+    top + inset,
+    cellSize - inset * 2,
+    cellSize - inset * 2,
+    cellSize * 0.07,
+  );
+  context.fillStyle = platform;
+  context.fill();
+  context.strokeStyle = "rgba(98, 255, 225, 0.6)";
+  context.lineWidth = Math.max(1, cellSize * 0.025);
+  context.stroke();
+
+  context.fillStyle = "rgba(98, 255, 225, 0.28)";
+  context.fillRect(
+    left + cellSize * 0.22,
+    top + cellSize * 0.45,
+    cellSize * 0.56,
+    Math.max(1, cellSize * 0.04),
+  );
+  context.fillStyle = "rgba(98, 255, 225, 0.1)";
+  context.fillRect(
+    left + cellSize * 0.22,
+    top + cellSize * 0.54,
+    cellSize * 0.56,
+    Math.max(1, cellSize * 0.1),
+  );
+}
+
+function drawWallEquipment(left, top, cellSize, objectName = "wall") {
+  const inset = cellSize * 0.075;
+  const equipment = context.createLinearGradient(left, top, left + cellSize, top);
+  equipment.addColorStop(0, "#10283a");
+  equipment.addColorStop(0.5, "#18364a");
+  equipment.addColorStop(1, "#0c2031");
+
+  drawRoundedRectangle(
+    left + inset,
+    top + inset,
+    cellSize - inset * 2,
+    cellSize - inset * 2,
+    cellSize * 0.06,
+  );
+  context.fillStyle = equipment;
+  context.fill();
+  context.strokeStyle = "rgba(106, 176, 203, 0.28)";
+  context.lineWidth = 1;
+  context.stroke();
+
+  if (objectName === "console") {
+    const screenX = left + cellSize * 0.2;
+    const screenY = top + cellSize * 0.17;
+    drawRoundedRectangle(screenX, screenY, cellSize * 0.6, cellSize * 0.4, cellSize * 0.035);
+    context.fillStyle = "#071a2a";
+    context.fill();
+    context.strokeStyle = "rgba(98, 255, 225, 0.48)";
+    context.stroke();
+    context.fillStyle = "rgba(98, 255, 225, 0.8)";
+    context.fillRect(screenX + cellSize * 0.08, screenY + cellSize * 0.11, cellSize * 0.28, Math.max(1, cellSize * 0.035));
+    context.fillStyle = "rgba(105, 202, 229, 0.48)";
+    context.fillRect(screenX + cellSize * 0.08, screenY + cellSize * 0.21, cellSize * 0.42, Math.max(1, cellSize * 0.025));
+    context.fillRect(screenX + cellSize * 0.08, screenY + cellSize * 0.29, cellSize * 0.32, Math.max(1, cellSize * 0.025));
+  } else {
+    const vents = objectName === "cooling rack" ? 3 : 4;
+    const ventWidth = cellSize * 0.055;
+    const spacing = cellSize * 0.105;
+    const firstVentX = left + (cellSize - (vents * ventWidth + (vents - 1) * spacing)) / 2;
+    for (let index = 0; index < vents; index += 1) {
+      context.fillStyle = "rgba(119, 165, 188, 0.56)";
+      context.fillRect(
+        firstVentX + index * (ventWidth + spacing),
+        top + cellSize * 0.27,
+        ventWidth,
+        cellSize * 0.35,
+      );
+    }
+  }
+
+  context.beginPath();
+  context.arc(left + cellSize * 0.25, top + cellSize * 0.76, Math.max(1.2, cellSize * 0.035), 0, Math.PI * 2);
+  context.fillStyle = objectName === "console" ? "#62ffe1" : "#d6b979";
+  context.shadowColor = context.fillStyle;
+  context.shadowBlur = 4;
+  context.fill();
+  context.shadowBlur = 0;
+}
+
 function drawBoard(trace = currentTrace, time = animationTime) {
   if (!trace) return;
 
@@ -221,6 +432,7 @@ function drawBoard(trace = currentTrace, time = animationTime) {
   );
 
   context.clearRect(0, 0, width, height);
+  drawLaboratory(cellSize);
 
   trace.pathCells.forEach((position) => {
     if (illuminatedMirrors.has(position)) return;
@@ -471,6 +683,7 @@ function beginPlayerMove(dx, dy) {
   const targetX = Math.max(0, Math.min(BOARD_SIZE - 1, Math.round(player.x) + dx));
   const targetY = Math.max(0, Math.min(BOARD_SIZE - 1, Math.round(player.y) + dy));
   if (targetX === player.x && targetY === player.y) return false;
+  if (!isWalkable(targetX, targetY)) return false;
 
   player.startX = player.x;
   player.startY = player.y;
