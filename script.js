@@ -839,27 +839,39 @@ function drawTravelingSignal(points, time, cellSize) {
 
   if (!totalLength) return;
 
-  let distance = (time * 1.35) % totalLength;
-  let signalX = points[0].x;
-  let signalY = points[0].y;
+  const travelDistance = (time * 1.35) % totalLength;
+  for (let pulseIndex = 0; pulseIndex < 3; pulseIndex += 1) {
+    let distance =
+      (travelDistance - pulseIndex * 0.48 + totalLength) % totalLength;
+    let signalX = points[0].x;
+    let signalY = points[0].y;
 
-  for (const segment of segments) {
-    if (distance <= segment.length) {
-      const progress = segment.length ? distance / segment.length : 0;
-      signalX = segment.start.x + (segment.end.x - segment.start.x) * progress;
-      signalY = segment.start.y + (segment.end.y - segment.start.y) * progress;
-      break;
+    for (const segment of segments) {
+      if (distance <= segment.length) {
+        const progress = segment.length ? distance / segment.length : 0;
+        signalX = segment.start.x + (segment.end.x - segment.start.x) * progress;
+        signalY = segment.start.y + (segment.end.y - segment.start.y) * progress;
+        break;
+      }
+      distance -= segment.length;
     }
-    distance -= segment.length;
-  }
 
-  context.beginPath();
-  context.arc(signalX * cellSize, signalY * cellSize, 2.3, 0, Math.PI * 2);
-  context.fillStyle = "#f4ffff";
-  context.shadowColor = "#62ffe1";
-  context.shadowBlur = 12;
-  context.fill();
-  context.shadowBlur = 0;
+    context.save();
+    context.globalAlpha = 1 - pulseIndex * 0.18;
+    context.beginPath();
+    context.arc(
+      signalX * cellSize,
+      signalY * cellSize,
+      Math.max(2, cellSize * (pulseIndex === 0 ? 0.075 : 0.052)),
+      0,
+      Math.PI * 2,
+    );
+    context.fillStyle = pulseIndex === 0 ? "#f4ffff" : "#62ffe1";
+    context.shadowColor = "#62ffe1";
+    context.shadowBlur = Math.max(8, cellSize * 0.35);
+    context.fill();
+    context.restore();
+  }
 }
 
 function drawSurveyDrone(cellSize, time) {
