@@ -12,7 +12,7 @@ Open `index.html` in a modern browser. No build step, package install, or server
 filament-periscope-game/
 |-- index.html        # Page structure, canvas, and start screen
 |-- style.css         # Layout, visual design, and responsive styles
-|-- script.js         # Canvas rendering, puzzles, and game controls
+|-- script.js         # Animation loop, canvas rendering, puzzles, and controls
 |-- assets/
 |   |-- audio/        # Optional sound effects
 |   |-- images/       # Optional illustrations and textures
@@ -21,3 +21,5 @@ filament-periscope-game/
 ```
 
 Select **Start the expedition** to begin. Click a mirror on the canvas, or focus a numbered mirror control and press Enter. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
+
+The canvas uses `requestAnimationFrame` for its signal animation, resizes with the board, and pauses when the tab is hidden or reduced motion is enabled.

@@ -75,10 +75,16 @@ if (!context) {
   throw new Error("This browser does not support the game canvas.");
 }
 
+const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+
 let missionIndex = 0;
 let mirrors = [];
 let solved = false;
 let started = false;
+let currentTrace = null;
+let animationTime = 0;
+let previousFrameTime = 0;
+let animationFrameId = null;
 
 function getMission() {
   return missions[missionIndex];
@@ -181,12 +187,15 @@ function drawRoundedRectangle(x, y, width, height, radius) {
   context.closePath();
 }
 
-function drawBoard(trace = traceFilament()) {
+function drawBoard(trace = currentTrace, time = animationTime) {
+  if (!trace) return;
+
   const width = cells.canvas.clientWidth;
   const height = cells.canvas.clientHeight;
   if (!width || !height) return;
 
   const cellSize = width / BOARD_SIZE;
+  const pulse = 0.85 + (Math.sin(time * 3.2) + 1) * 0.075;
   const illuminatedMirrors = new Set(
     mirrors
       .filter((mirror) => trace.pathCells.has(`${mirror.x},${mirror.y}`))
@@ -217,9 +226,9 @@ function drawBoard(trace = traceFilament()) {
   context.lineCap = "round";
   context.lineJoin = "round";
   context.strokeStyle = "rgba(77, 244, 255, 0.34)";
-  context.lineWidth = 12;
+  context.lineWidth = 10 + pulse * 2;
   context.shadowColor = "rgba(71, 245, 255, 0.82)";
-  context.shadowBlur = 17;
+  context.shadowBlur = 14 + pulse * 5;
   context.stroke();
   context.strokeStyle = "#9efff5";
   context.lineWidth = 1.8;
@@ -229,7 +238,7 @@ function drawBoard(trace = traceFilament()) {
 
   const endpoint = trace.points[trace.points.length - 1];
   context.beginPath();
-  context.arc(endpoint.x * cellSize, endpoint.y * cellSize, 3.5, 0, Math.PI * 2);
+  context.arc(endpoint.x * cellSize, endpoint.y * cellSize, 2.5 + pulse * 1.2, 0, Math.PI * 2);
   context.fillStyle = "#e2ffff";
   context.shadowColor = "rgba(71, 245, 255, 0.95)";
   context.shadowBlur = 12;
@@ -265,6 +274,95 @@ function drawBoard(trace = traceFilament()) {
     context.stroke();
     context.shadowBlur = 0;
   });
+
+  drawTravelingSignal(trace.points, time, cellSize);
+}
+
+function drawTravelingSignal(points, time, cellSize) {
+  let totalLength = 0;
+  const segments = [];
+
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1];
+    const end = points[index];
+    const length = Math.hypot(end.x - start.x, end.y - start.y);
+    segments.push({ start, end, length });
+    totalLength += length;
+  }
+
+  if (!totalLength) return;
+
+  let distance = (time * 1.35) % totalLength;
+  let signalX = points[0].x;
+  let signalY = points[0].y;
+
+  for (const segment of segments) {
+    if (distance <= segment.length) {
+      const progress = segment.length ? distance / segment.length : 0;
+      signalX = segment.start.x + (segment.end.x - segment.start.x) * progress;
+      signalY = segment.start.y + (segment.end.y - segment.start.y) * progress;
+      break;
+    }
+    distance -= segment.length;
+  }
+
+  context.beginPath();
+  context.arc(signalX * cellSize, signalY * cellSize, 2.3, 0, Math.PI * 2);
+  context.fillStyle = "#f4ffff";
+  context.shadowColor = "#62ffe1";
+  context.shadowBlur = 12;
+  context.fill();
+  context.shadowBlur = 0;
+}
+
+function updateGame(deltaTime) {
+  animationTime += deltaTime;
+}
+
+function renderGame() {
+  drawBoard(currentTrace, animationTime);
+}
+
+function gameLoop(timestamp) {
+  animationFrameId = null;
+  if (document.hidden || !started || motionPreference.matches) return;
+
+  const deltaTime = previousFrameTime
+    ? Math.min((timestamp - previousFrameTime) / 1000, 0.05)
+    : 0;
+  previousFrameTime = timestamp;
+
+  updateGame(deltaTime);
+  renderGame();
+  animationFrameId = window.requestAnimationFrame(gameLoop);
+}
+
+function startRenderLoop() {
+  if (animationFrameId !== null || document.hidden || !started || motionPreference.matches) return;
+  previousFrameTime = 0;
+  animationFrameId = window.requestAnimationFrame(gameLoop);
+}
+
+function handleMotionPreferenceChange() {
+  if (motionPreference.matches && animationFrameId !== null) {
+    window.cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+    previousFrameTime = 0;
+  } else {
+    startRenderLoop();
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.hidden) {
+    if (animationFrameId !== null) {
+      window.cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+    previousFrameTime = 0;
+  } else {
+    startRenderLoop();
+  }
 }
 
 function resizeCanvas() {
@@ -280,8 +378,8 @@ function resizeCanvas() {
 
 function updateBoard() {
   const mission = getMission();
-  const trace = traceFilament();
-  drawBoard(trace);
+  currentTrace = traceFilament();
+  drawBoard(currentTrace);
 
   cells.sourceMarker.style.top = `${((mission.source.y + 0.5) / BOARD_SIZE) * 100}%`;
   cells.targetMarker.dataset.edge = mission.target.edge;
@@ -299,7 +397,7 @@ function updateBoard() {
 
   if (!started) {
     setStatus("Ready when you are. Start the expedition.");
-  } else if (trace.reachesTarget) {
+  } else if (currentTrace.reachesTarget) {
     if (!solved) {
       solved = true;
       setStatus(
@@ -309,7 +407,7 @@ function updateBoard() {
         "success",
       );
     }
-  } else if (trace.mirrorLoop) {
+  } else if (currentTrace.mirrorLoop) {
     setStatus("The filament is caught in a loop.", "loop");
   } else if (solved) {
     setStatus("Signal found. Take a breath before you go.", "success");
@@ -402,6 +500,7 @@ cells.mirrorList.addEventListener("click", handleMirrorClick);
 cells.startButton.addEventListener("click", () => {
   started = true;
   updateBoard();
+  startRenderLoop();
   cells.mirrorList.querySelector("button").focus({ preventScroll: true });
 });
 
@@ -418,5 +517,7 @@ cells.nextButton.addEventListener("click", () => {
 
 document.querySelector("#mission-title").setAttribute("tabindex", "-1");
 new ResizeObserver(resizeCanvas).observe(cells.board);
+document.addEventListener("visibilitychange", handleVisibilityChange);
+motionPreference.addEventListener("change", handleMotionPreferenceChange);
 renderMission();
 resizeCanvas();
