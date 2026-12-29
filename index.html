@@ -18,8 +18,8 @@
     <link rel="stylesheet" href="style.css" />
     <script src="script.js" defer></script>
   </head>
-  <body>
-    <div class="site-shell">
+  <body class="is-title-screen">
+    <div class="site-shell" id="game-app" inert aria-hidden="true">
       <header class="topbar">
         <a class="brand" href="#main" aria-label="Filament Periscope home">
           <span class="brand-mark" aria-hidden="true">
@@ -102,22 +102,6 @@
                       <span class="target-star">✳</span>
                       <span>OUT</span>
                     </div>
-                    <div class="start-screen" id="start-screen">
-                      <span class="start-screen-symbol" aria-hidden="true">✳</span>
-                      <p class="start-screen-kicker">A QUIET LITTLE PUZZLE</p>
-                      <h3>Ready to follow the light?</h3>
-                      <p class="start-screen-copy">
-                        Turn the mirrors to guide the filament to its receiver.
-                        Take your time. There are three signals to find.
-                      </p>
-                      <button class="button button-primary start-button" id="start-button" type="button">
-                        <span>Start the expedition</span>
-                        <svg viewBox="0 0 18 18" aria-hidden="true">
-                          <path d="M3 9h11M9 4l5 5-5 5" />
-                        </svg>
-                      </button>
-                      <span class="start-screen-footnote">NO TIMER · JUST FOLLOW THE LIGHT</span>
-                    </div>
                   </div>
                   <div class="board-corner corner-top-left" aria-hidden="true"></div>
                   <div class="board-corner corner-top-right" aria-hidden="true"></div>
@@ -193,5 +177,49 @@
         </footer>
       </main>
     </div>
+
+    <section
+      class="title-screen"
+      id="title-screen"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="title-screen-heading"
+    >
+      <div class="title-screen-topline">
+        <span class="title-screen-brand">
+          <span class="title-screen-brand-mark" aria-hidden="true">✳</span>
+          <span>DEEP SEA SIGNAL LAB</span>
+        </span>
+        <span class="title-screen-online"><span aria-hidden="true"></span> SYSTEM ONLINE</span>
+      </div>
+
+      <div class="title-screen-content">
+        <p class="title-screen-kicker">A FILAMENT PERISCOPE EXPERIENCE</p>
+        <span class="title-screen-emblem" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="M14 37V12h20v25M14 21h20" />
+            <circle cx="24" cy="21" r="5" />
+            <path d="M24 26v11M18 37h12" />
+          </svg>
+        </span>
+        <h1 id="title-screen-heading">FILAMENT<br /><span>PERISCOPE</span></h1>
+        <p class="title-screen-intro">
+          A signal is lost in the deep. Turn the mirrors, guide the light,
+          and find your way home.
+        </p>
+        <button class="play-button" id="start-button" type="button">
+          <span>PLAY</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M4 10h12M10 5l5 5-5 5" />
+          </svg>
+        </button>
+        <p class="title-screen-hint">THREE SIGNALS <span>·</span> ONE QUIET EXPEDITION</p>
+      </div>
+
+      <div class="title-screen-bottomline">
+        <span>FIELD TRANSMISSION <b>001</b></span>
+        <span>47° 32′ N <i aria-hidden="true">/</i> 08° 33′ W</span>
+      </div>
+    </section>
   </body>
 </html>

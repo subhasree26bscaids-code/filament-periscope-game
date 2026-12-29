@@ -54,7 +54,8 @@ const cells = {
   canvas: document.querySelector("#game-canvas"),
   sourceMarker: document.querySelector("#source-marker"),
   targetMarker: document.querySelector("#target-marker"),
-  startScreen: document.querySelector("#start-screen"),
+  gameApp: document.querySelector("#game-app"),
+  startScreen: document.querySelector("#title-screen"),
   startButton: document.querySelector("#start-button"),
   missionCount: document.querySelector("#mission-count"),
   panelLabel: document.querySelector("#panel-label"),
@@ -498,6 +499,9 @@ function renderMission() {
 cells.canvas.addEventListener("click", handleCanvasClick);
 cells.mirrorList.addEventListener("click", handleMirrorClick);
 cells.startButton.addEventListener("click", () => {
+  cells.gameApp.inert = false;
+  cells.gameApp.removeAttribute("aria-hidden");
+  document.body.classList.remove("is-title-screen");
   started = true;
   updateBoard();
   startRenderLoop();

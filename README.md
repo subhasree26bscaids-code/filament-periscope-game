@@ -20,6 +20,6 @@ filament-periscope-game/
 `-- README.md
 ```
 
-Select **Start the expedition** to begin. Click a mirror on the canvas, or focus a numbered mirror control and press Enter. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
+Select **Play** to start the first signal. Click a mirror on the canvas, or focus a numbered mirror control and press Enter. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
 
 The canvas uses `requestAnimationFrame` for its signal animation, resizes with the board, and pauses when the tab is hidden or reduced motion is enabled.

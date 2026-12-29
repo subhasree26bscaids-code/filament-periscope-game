@@ -374,69 +374,198 @@ h1 > span {
   touch-action: manipulation;
 }
 
-.start-screen {
-  position: absolute;
-  z-index: 5;
-  inset: 0;
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(98, 255, 225, 0.12);
-  background:
-    radial-gradient(ellipse at 50% 46%, rgba(30, 109, 128, 0.21), transparent 68%),
-    rgba(5, 15, 27, 0.91);
-  text-align: center;
-  backdrop-filter: blur(3px);
-  box-shadow: inset 0 0 65px rgba(34, 147, 176, 0.09);
+body.is-title-screen {
+  overflow: hidden;
 }
 
-.start-screen[hidden] {
+.title-screen {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(20px, 3.5vw, 42px) clamp(20px, 5.5vw, 72px);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow-y: auto;
+  background-color: #050e19;
+  background-image:
+    radial-gradient(ellipse at 50% 43%, rgba(26, 117, 146, 0.22), transparent 30rem),
+    radial-gradient(ellipse at 50% 110%, rgba(27, 70, 111, 0.3), transparent 38rem),
+    linear-gradient(rgba(119, 188, 213, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(119, 188, 213, 0.035) 1px, transparent 1px);
+  background-size: auto, auto, 52px 52px, 52px 52px;
+}
+
+.title-screen[hidden] {
   display: none;
 }
 
-.start-screen-symbol {
-  margin-bottom: 13px;
-  color: var(--mint);
-  font-size: 25px;
-  text-shadow: 0 0 24px rgba(98, 255, 225, 0.72);
+.title-screen::before {
+  position: absolute;
+  inset: 14px;
+  border: 1px solid rgba(123, 214, 231, 0.15);
+  border-radius: 8px;
+  content: "";
+  pointer-events: none;
 }
 
-.start-screen-kicker,
-.start-screen-footnote {
-  margin: 0;
-  color: var(--mint-dim);
-  font: 8px var(--font-mono);
+.title-screen-topline,
+.title-screen-bottomline {
+  z-index: 1;
+  width: min(100%, 1280px);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font: 9px var(--font-mono);
   letter-spacing: 0.14em;
 }
 
-.start-screen h3 {
-  max-width: 300px;
-  margin: 12px 0 8px;
-  color: var(--text);
-  font: 500 clamp(19px, 3vw, 25px)/1.2 var(--font-display);
-  letter-spacing: -0.045em;
+.title-screen-brand,
+.title-screen-online {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 }
 
-.start-screen-copy {
-  max-width: 300px;
-  margin: 0 0 19px;
-  color: #aab9af;
-  font-size: 11px;
-  line-height: 1.7;
+.title-screen-brand-mark {
+  color: var(--mint-bright);
+  font-size: 17px;
+  text-shadow: 0 0 14px rgba(98, 255, 225, 0.65);
 }
 
-.start-button {
-  min-height: 42px;
-  padding: 0 15px;
-  font-size: 11px;
+.title-screen-online > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mint-bright);
+  box-shadow: 0 0 12px rgba(98, 255, 225, 0.7);
 }
 
-.start-screen-footnote {
-  margin-top: 14px;
+.title-screen-content {
+  z-index: 1;
+  width: min(100%, 640px);
+  padding: 38px 0;
+  align-self: center;
+  justify-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.title-screen-kicker,
+.title-screen-hint {
+  margin: 0;
+  color: var(--mint-dim);
+  font: 9px var(--font-mono);
+  letter-spacing: 0.19em;
+}
+
+.title-screen-emblem {
+  width: 70px;
+  height: 70px;
+  margin: 24px 0 18px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(98, 255, 225, 0.42);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(98, 255, 225, 0.12), rgba(7, 17, 29, 0.08) 70%);
+  box-shadow:
+    0 0 30px rgba(98, 255, 225, 0.1),
+    inset 0 0 18px rgba(98, 255, 225, 0.06);
+}
+
+.title-screen-emblem svg {
+  width: 39px;
+  height: 39px;
+  stroke: var(--mint);
+  stroke-width: 1.15;
+}
+
+.title-screen-content h1 {
+  margin: 0;
+  font: 500 clamp(54px, 9vw, 104px)/0.9 var(--font-display);
+  letter-spacing: 0.035em;
+}
+
+.title-screen-content h1 span {
+  color: var(--mint);
+}
+
+.title-screen-intro {
+  max-width: 390px;
+  margin: 23px 0 28px;
+  color: #a9bdcc;
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.play-button {
+  min-width: 174px;
+  min-height: 52px;
+  padding: 0 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+  border: 1px solid rgba(200, 255, 249, 0.76);
+  border-radius: 4px;
+  background: var(--mint);
+  color: #06201f;
+  font: 600 12px var(--font-display);
+  letter-spacing: 0.18em;
+  cursor: pointer;
+  box-shadow: 0 0 28px rgba(98, 255, 225, 0.15);
+  transition:
+    background 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.play-button:hover {
+  transform: translateY(-2px);
+  background: #c7fffa;
+  box-shadow: 0 0 35px rgba(98, 255, 225, 0.3);
+}
+
+.play-button svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.title-screen-hint {
+  margin-top: 21px;
   color: var(--faint);
-  font-size: 7px;
+  font-size: 8px;
+}
+
+.title-screen-hint span {
+  padding: 0 5px;
+  color: var(--mint-dim);
+}
+
+.title-screen-bottomline {
+  color: var(--faint);
+  font-size: 8px;
+}
+
+.title-screen-bottomline b {
+  color: var(--mint-dim);
+  font-weight: 400;
+}
+
+.title-screen-bottomline i {
+  padding: 0 4px;
+  color: var(--mint-dim);
+  font-style: normal;
 }
 
 .edge-marker {
@@ -1115,6 +1244,104 @@ h1 > span {
     min-height: 54px;
     font-size: 7px;
     letter-spacing: 0.05em;
+  }
+}
+
+@media (max-width: 560px) {
+  .title-screen {
+    padding: 24px 21px;
+  }
+
+  .title-screen::before {
+    inset: 8px;
+  }
+
+  .title-screen-topline,
+  .title-screen-bottomline {
+    font-size: 7px;
+    letter-spacing: 0.1em;
+  }
+
+  .title-screen-brand,
+  .title-screen-online {
+    gap: 6px;
+  }
+
+  .title-screen-brand-mark {
+    font-size: 14px;
+  }
+
+  .title-screen-content {
+    padding: 24px 0;
+  }
+
+  .title-screen-kicker {
+    font-size: 7px;
+    letter-spacing: 0.14em;
+  }
+
+  .title-screen-emblem {
+    width: 58px;
+    height: 58px;
+    margin: 21px 0 16px;
+  }
+
+  .title-screen-emblem svg {
+    width: 33px;
+    height: 33px;
+  }
+
+  .title-screen-content h1 {
+    font-size: clamp(43px, 12vw, 64px);
+  }
+
+  .title-screen-intro {
+    max-width: 310px;
+    margin: 19px 0 23px;
+    font-size: 12px;
+  }
+
+  .title-screen-hint {
+    font-size: 7px;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .title-screen {
+    padding-top: 17px;
+    padding-bottom: 17px;
+  }
+
+  .title-screen-content {
+    padding: 15px 0;
+  }
+
+  .title-screen-emblem {
+    width: 48px;
+    height: 48px;
+    margin: 12px 0;
+  }
+
+  .title-screen-emblem svg {
+    width: 29px;
+    height: 29px;
+  }
+
+  .title-screen-content h1 {
+    font-size: clamp(40px, 9vh, 62px);
+  }
+
+  .title-screen-intro {
+    margin: 12px 0 14px;
+    font-size: 12px;
+  }
+
+  .play-button {
+    min-height: 44px;
+  }
+
+  .title-screen-hint {
+    margin-top: 12px;
   }
 }
 
