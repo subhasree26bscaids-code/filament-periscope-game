@@ -273,6 +273,35 @@ h1 > span {
   font-size: 8px;
 }
 
+.training-objective {
+  margin: -7px 0 18px;
+  padding: 11px 14px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgba(98, 255, 225, 0.28);
+  border-radius: 7px;
+  background: linear-gradient(100deg, rgba(20, 73, 79, 0.48), rgba(10, 32, 43, 0.72));
+}
+
+.training-objective[hidden] {
+  display: none;
+}
+
+.training-step {
+  color: var(--mint);
+  font: 500 9px var(--font-mono);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.training-instruction {
+  color: #d4e7ee;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .game-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 265px;

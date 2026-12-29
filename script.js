@@ -41,20 +41,52 @@ const SECURITY_PATROL_ROUTE = [
 const PLAYER_COLLISION_HALF_SIZE = 0.36;
 const SECURITY_DRONE_RADIUS = 0.2;
 const SECURITY_PATROL_STEP_DURATION = 1.1;
+const TRAINING_MOVE_TARGET = { x: 3, y: 5 };
+const TRAINING_EXIT = { x: 3, y: 3 };
+const TRAINING_OBJECTIVES = {
+  move: {
+    step: "01 / 05",
+    label: "MOVEMENT",
+    instruction: "Move Kestrel up one tile to the marked pad at F4.",
+  },
+  mirror: {
+    step: "02 / 05",
+    label: "PERISCOPE",
+    instruction: "Rotate mirror 1 to / using its TURN control or the 1 key.",
+  },
+  beam: {
+    step: "03 / 05",
+    label: "FOLLOW THE BEAM",
+    instruction: "The beam bends north. Turn mirror 2 to / to guide it to the receiver.",
+  },
+  switch: {
+    step: "04 / 05",
+    label: "OPEN THE DOOR",
+    instruction: "Move beside switch A at F2 and press E, or click the switch.",
+  },
+  exit: {
+    step: "05 / 05",
+    label: "REACH THE EXIT",
+    instruction: "Door A is open at E4. Move through it to the marked exit at D4.",
+  },
+  complete: {
+    step: "COMPLETE",
+    label: "TRAINING COMPLETE",
+    instruction: "You routed the beam, opened the door, and reached the exit. Continue to Signal 02.",
+  },
+};
 
 const missions = [
   {
-    title: "THE FIRST GLIMMER",
-    depth: "240 M",
-    receiverTitle: "Somewhere, a light is on.",
-    description: "Guide the filament to the receiver. It will be waiting at the edge.",
+    title: "LEVEL 01 — TRAINING LAB",
+    depth: "TRAINING DECK",
+    receiverTitle: "Training receiver",
+    description: "Route the beam to the receiver, then open the marked exit.",
     source: { x: 0, y: 3, direction: "right" },
     target: { edge: "right", x: 6, y: 1 },
     mirrors: [
       { x: 2, y: 3, orientation: "\\", solution: "/" },
       { x: 2, y: 1, orientation: "\\", solution: "/" },
-      { x: 4, y: 4, orientation: "/", solution: "\\" },
-      { x: 5, y: 2, orientation: "\\", solution: "/" },
     ],
   },
   {
@@ -105,6 +137,9 @@ const cells = {
   receiverTitle: document.querySelector("#receiver-title"),
   receiverDescription: document.querySelector("#receiver-description"),
   receiverReadout: document.querySelector("#receiver-readout"),
+  trainingObjective: document.querySelector("#training-objective"),
+  trainingStep: document.querySelector("#training-step"),
+  trainingInstruction: document.querySelector("#training-instruction"),
   mirrorCount: document.querySelector("#mirror-count"),
   mirrorList: document.querySelector("#mirror-list"),
   status: document.querySelector("#beam-status"),
@@ -133,6 +168,7 @@ let previousFrameTime = 0;
 let animationFrameId = null;
 let hoveredMirrorIndex = -1;
 let focusedMirrorIndex = -1;
+let trainingStep = "move";
 const securityDrone = {
   routeIndex: 0,
   moveElapsed: 0,
@@ -158,9 +194,27 @@ function getMission() {
   return missions[missionIndex];
 }
 
+function isTrainingMission() {
+  return missionIndex === 0;
+}
+
+function getActiveLabDoors() {
+  return isTrainingMission() ? LAB_DOORS.filter((door) => door.id === "A") : LAB_DOORS;
+}
+
+function getActiveLabSwitches() {
+  return isTrainingMission()
+    ? LAB_SWITCHES.filter((labSwitch) => labSwitch.id === "A")
+    : LAB_SWITCHES;
+}
+
+function getActiveLabHazards() {
+  return isTrainingMission() ? [] : LAB_HAZARDS;
+}
+
 function isWalkable(x, y) {
   if (x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return false;
-  const doorIsClosed = LAB_DOORS.some(
+  const doorIsClosed = getActiveLabDoors().some(
     (door) => door.x === x && door.y === y && !door.open,
   );
   return LAB_LAYOUT[y][x] !== "W" && !LAB_OBJECTS.has(`${x},${y}`) && !doorIsClosed;
@@ -176,6 +230,14 @@ function canPlayerMoveTo(targetX, targetY) {
   const moveX = targetX - player.x;
   const moveY = targetY - player.y;
   if (Math.abs(moveX) + Math.abs(moveY) !== 1) return false;
+  if (
+    isTrainingMission() &&
+    targetX === TRAINING_EXIT.x &&
+    targetY === TRAINING_EXIT.y &&
+    trainingStep !== "exit"
+  ) {
+    return false;
+  }
 
   const startX = player.x + 0.5;
   const startY = player.y + 0.5;
@@ -363,9 +425,75 @@ function drawLaboratory(cellSize) {
     }
   }
 
-  LAB_DOORS.forEach((door) => drawLabDoor(door, cellSize));
-  LAB_SWITCHES.forEach((labSwitch) => drawLabSwitch(labSwitch, cellSize));
-  LAB_HAZARDS.forEach((hazard) => drawElectricHazard(hazard, cellSize, animationTime));
+  getActiveLabDoors().forEach((door) => drawLabDoor(door, cellSize));
+  getActiveLabSwitches().forEach((labSwitch) => drawLabSwitch(labSwitch, cellSize));
+  getActiveLabHazards().forEach((hazard) => drawElectricHazard(hazard, cellSize, animationTime));
+  if (isTrainingMission()) {
+    drawTrainingExit(cellSize, trainingStep === "exit" || trainingStep === "complete");
+    if (trainingStep === "move") {
+      drawTrainingMarker(TRAINING_MOVE_TARGET, "MOVE", cellSize, animationTime);
+    } else if (trainingStep === "switch") {
+      drawTrainingMarker(LAB_SWITCHES[0], "USE", cellSize, animationTime);
+    } else if (trainingStep === "exit") {
+      drawTrainingMarker(TRAINING_EXIT, "GO", cellSize, animationTime);
+    }
+  }
+}
+
+function drawTrainingMarker(target, label, cellSize, time) {
+  const centerX = (target.x + 0.5) * cellSize;
+  const centerY = (target.y + 0.5) * cellSize;
+  const pulse = 0.76 + (Math.sin(time * 4) + 1) * 0.1;
+
+  context.save();
+  context.beginPath();
+  context.arc(centerX, centerY, cellSize * 0.38, 0, Math.PI * 2);
+  context.strokeStyle = `rgba(122, 255, 232, ${pulse})`;
+  context.lineWidth = Math.max(1.5, cellSize * 0.035);
+  context.setLineDash([cellSize * 0.08, cellSize * 0.06]);
+  context.shadowColor = "#62ffe1";
+  context.shadowBlur = cellSize * 0.12;
+  context.stroke();
+  context.setLineDash([]);
+  context.font = `600 ${Math.max(7, cellSize * 0.12)}px "DM Mono", monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#cafff6";
+  context.fillText(label, centerX, centerY - cellSize * 0.24);
+  context.restore();
+}
+
+function drawTrainingExit(cellSize, unlocked) {
+  const left = TRAINING_EXIT.x * cellSize;
+  const top = TRAINING_EXIT.y * cellSize;
+  const inset = cellSize * 0.12;
+
+  context.save();
+  context.fillStyle = unlocked ? "rgba(60, 223, 177, 0.16)" : "rgba(241, 189, 105, 0.1)";
+  context.fillRect(left + inset, top + inset, cellSize - inset * 2, cellSize - inset * 2);
+  context.strokeStyle = unlocked ? "#75ffe0" : "rgba(241, 189, 105, 0.66)";
+  context.lineWidth = Math.max(1.5, cellSize * 0.035);
+  context.shadowColor = unlocked ? "#62ffe1" : "#f1bd69";
+  context.shadowBlur = unlocked ? cellSize * 0.18 : 0;
+  context.strokeRect(left + inset, top + inset, cellSize - inset * 2, cellSize - inset * 2);
+  context.font = `600 ${Math.max(7, cellSize * 0.13)}px "DM Mono", monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = unlocked ? "#bafff2" : "#f4d9a8";
+  context.fillText("EXIT", left + cellSize / 2, top + cellSize * 0.34);
+
+  context.beginPath();
+  context.moveTo(left + cellSize * 0.28, top + cellSize * 0.62);
+  context.lineTo(left + cellSize * 0.68, top + cellSize * 0.62);
+  context.moveTo(left + cellSize * 0.56, top + cellSize * 0.49);
+  context.lineTo(left + cellSize * 0.69, top + cellSize * 0.62);
+  context.lineTo(left + cellSize * 0.56, top + cellSize * 0.75);
+  context.strokeStyle = context.fillStyle;
+  context.lineWidth = Math.max(1.5, cellSize * 0.04);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.stroke();
+  context.restore();
 }
 
 function drawElectricHazard(hazard, cellSize, time) {
@@ -789,7 +917,13 @@ function drawPeriscopeMirror(mirror, index, cellSize, time, hit) {
   const centerY = (mirror.y + 0.5) * cellSize;
   const outerRadius = Math.min(28, cellSize * 0.36);
   const isLit = Boolean(hit);
-  const isActive = started && !solved && (index === hoveredMirrorIndex || index === focusedMirrorIndex);
+  const isTrainingFocus =
+    isTrainingMission() &&
+    ((trainingStep === "mirror" && index === 0) || (trainingStep === "beam" && index === 1));
+  const isActive =
+    started &&
+    !solved &&
+    (index === hoveredMirrorIndex || index === focusedMirrorIndex || isTrainingFocus);
   const bladeAngle = typeof mirror.angle === "number" ? mirror.angle : getMirrorAngle(mirror.orientation);
   const flash = mirror.turnFlash > 0 ? mirror.turnFlash / MIRROR_FLASH_DURATION : 0;
 
@@ -1012,7 +1146,7 @@ function drawBoard(trace = currentTrace, time = animationTime) {
     drawPeriscopeMirror(mirror, index, cellSize, time, hit);
   });
 
-  drawSecurityDrone(cellSize, time);
+  if (!isTrainingMission()) drawSecurityDrone(cellSize, time);
   drawTravelingSignal(trace.points, time, cellSize);
   if (started) drawSurveyDrone(cellSize, time);
 }
@@ -1167,7 +1301,7 @@ function drawSurveyDrone(cellSize, time) {
 
 function updateGame(deltaTime) {
   animationTime += deltaTime;
-  updateSecurityDrone(deltaTime);
+  if (!isTrainingMission()) updateSecurityDrone(deltaTime);
 
   mirrors.forEach((mirror) => {
     const targetAngle = getMirrorAngle(mirror.orientation);
@@ -1200,6 +1334,7 @@ function updateGame(deltaTime) {
     player.y = player.targetY;
     player.moving = false;
     player.tilt = 0;
+    updateTrainingProgress();
     if (!startNextPlayerMove()) updatePlayerReadout();
   }
 }
@@ -1221,9 +1356,11 @@ function updateSecurityDrone(deltaTime) {
 }
 
 function resolveThreatContact() {
+  if (isTrainingMission()) return false;
+
   const playerCenterX = player.x + 0.5;
   const playerCenterY = player.y + 0.5;
-  const hitHazard = LAB_HAZARDS.some((hazard) => {
+  const hitHazard = getActiveLabHazards().some((hazard) => {
     const overlapsX =
       playerCenterX + PLAYER_COLLISION_HALF_SIZE > hazard.x &&
       playerCenterX - PLAYER_COLLISION_HALF_SIZE < hazard.x + 1;
@@ -1249,6 +1386,46 @@ function resolveThreatContact() {
   }
 
   return false;
+}
+
+function updateTrainingProgress() {
+  if (!isTrainingMission()) {
+    cells.trainingObjective.hidden = true;
+    return;
+  }
+
+  if (
+    trainingStep === "move" &&
+    player.x === TRAINING_MOVE_TARGET.x &&
+    player.y === TRAINING_MOVE_TARGET.y
+  ) {
+    trainingStep = "mirror";
+  } else if (trainingStep === "mirror" && mirrors[0].orientation === "/") {
+    trainingStep = "beam";
+  } else if (trainingStep === "beam" && currentTrace.reachesTarget) {
+    trainingStep = "switch";
+  } else if (trainingStep === "switch" && getLabDoor("A").open) {
+    trainingStep = "exit";
+  } else if (
+    trainingStep === "exit" &&
+    player.x === TRAINING_EXIT.x &&
+    player.y === TRAINING_EXIT.y
+  ) {
+    trainingStep = "complete";
+  }
+
+  const objective = TRAINING_OBJECTIVES[trainingStep];
+  cells.trainingObjective.hidden = false;
+  cells.trainingStep.textContent = `${objective.step} · ${objective.label}`;
+  cells.trainingInstruction.textContent = objective.instruction;
+  setStatus(objective.instruction, trainingStep === "complete" ? "success" : "");
+  drawBoard(currentTrace, animationTime);
+
+  const trainingComplete = trainingStep === "complete";
+  cells.nextButton.disabled = !started || !solved || !trainingComplete;
+  cells.nextButton.querySelector("span").textContent = trainingComplete
+    ? "Next signal"
+    : "Reach the exit";
 }
 
 function restartAfterContact(message) {
@@ -1326,6 +1503,19 @@ function toggleLabSwitch(index) {
 
   const labSwitch = LAB_SWITCHES[index];
   if (!labSwitch) return;
+  if (isTrainingMission() && (trainingStep !== "switch" || labSwitch.id !== "A")) {
+    setStatus("Follow the training objective before using this switch.");
+    return;
+  }
+  if (
+    isTrainingMission() &&
+    Math.abs(labSwitch.x - Math.round(player.x)) +
+      Math.abs(labSwitch.y - Math.round(player.y)) >
+      1
+  ) {
+    setStatus("Move beside switch A before activating it.");
+    return;
+  }
 
   const door = getLabDoor(labSwitch.doorId);
   door.open = !door.open;
@@ -1338,16 +1528,16 @@ function toggleLabSwitch(index) {
 function useNearbySwitch() {
   const x = player.moving ? player.targetX : Math.round(player.x);
   const y = player.moving ? player.targetY : Math.round(player.y);
-  const switchIndex = LAB_SWITCHES.findIndex(
+  const labSwitch = getActiveLabSwitches().find(
     (labSwitch) => Math.abs(labSwitch.x - x) + Math.abs(labSwitch.y - y) <= 1,
   );
 
-  if (switchIndex === -1) {
+  if (!labSwitch) {
     setStatus("No switch in reach. Move next to a switch and press E.");
     return;
   }
 
-  toggleLabSwitch(switchIndex);
+  toggleLabSwitch(LAB_SWITCHES.indexOf(labSwitch));
 }
 
 function handlePlayerKeydown(event) {
@@ -1492,10 +1682,15 @@ function updateBoard() {
     setStatus("The filament is wandering. Try another mirror.");
   }
 
+  updateTrainingProgress();
   cells.startScreen.hidden = started;
-  cells.nextButton.disabled = !started || !solved || missionIndex === missions.length - 1;
+  const trainingComplete = !isTrainingMission() || trainingStep === "complete";
+  cells.nextButton.disabled =
+    !started || !solved || !trainingComplete || missionIndex === missions.length - 1;
   cells.nextButton.querySelector("span").textContent =
-    missionIndex === missions.length - 1
+    isTrainingMission() && !trainingComplete
+      ? "Reach the exit"
+      : missionIndex === missions.length - 1
       ? solved
         ? "All signals found"
         : "Final signal"
@@ -1536,7 +1731,10 @@ function getSwitchAtPoint(clientX, clientY) {
 
   const x = Math.floor(((clientX - bounds.left) / bounds.width) * BOARD_SIZE);
   const y = Math.floor(((clientY - bounds.top) / bounds.height) * BOARD_SIZE);
-  return LAB_SWITCHES.findIndex((labSwitch) => labSwitch.x === x && labSwitch.y === y);
+  const labSwitch = getActiveLabSwitches().find(
+    (item) => item.x === x && item.y === y,
+  );
+  return labSwitch ? LAB_SWITCHES.indexOf(labSwitch) : -1;
 }
 
 function setHoveredMirror(index) {
@@ -1622,6 +1820,22 @@ function updateMirrorControls() {
 
 function toggleMirror(index) {
   if (!started || solved || index < 0 || index >= mirrors.length) return;
+  if (
+    isTrainingMission() &&
+    !(
+      (trainingStep === "mirror" && index === 0) ||
+      (trainingStep === "beam" && index === 1)
+    )
+  ) {
+    setStatus(
+      trainingStep === "move"
+        ? "Move Kestrel to the marked pad before adjusting a periscope."
+        : trainingStep === "mirror"
+          ? "Start by rotating mirror 1."
+          : "Mirror 1 bent the beam north. Rotate mirror 2 next.",
+    );
+    return;
+  }
 
   const mirror = mirrors[index];
   mirror.orientation = mirror.orientation === "/" ? "\\" : "/";
@@ -1638,7 +1852,7 @@ function handleMirrorClick(event) {
 }
 
 function handleCanvasClick(event) {
-  if (!started || solved) return;
+  if (!started) return;
 
   const index = getMirrorAtPoint(event.clientX, event.clientY);
   if (index !== -1) {
@@ -1671,6 +1885,7 @@ function handleCanvasPointerLeave() {
 
 function renderMission() {
   const mission = getMission();
+  trainingStep = isTrainingMission() ? "move" : "";
   mirrors = mission.mirrors.map((mirror) => ({
     ...mirror,
     angle: getMirrorAngle(mirror.orientation),
@@ -1698,8 +1913,12 @@ function renderMission() {
   securityDrone.x = SECURITY_PATROL_ROUTE[0].x;
   securityDrone.y = SECURITY_PATROL_ROUTE[0].y;
 
-  cells.panelLabel.textContent = `SIGNAL ${String(missionIndex + 1).padStart(2, "0")} — ${mission.title}`;
-  cells.coordinates.textContent = `DEPTH ${mission.depth}`;
+  cells.panelLabel.textContent = isTrainingMission()
+    ? mission.title
+    : `SIGNAL ${String(missionIndex + 1).padStart(2, "0")} — ${mission.title}`;
+  cells.coordinates.textContent = isTrainingMission()
+    ? mission.depth
+    : `DEPTH ${mission.depth}`;
   cells.receiverTitle.textContent = mission.receiverTitle;
   cells.receiverDescription.textContent = mission.description;
   cells.receiverReadout.textContent = formatReceiver(mission.target);
