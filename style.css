@@ -371,8 +371,12 @@ h1 > span {
   width: 100%;
   height: 100%;
   border-radius: 3px;
-  cursor: pointer;
+  cursor: default;
   touch-action: manipulation;
+}
+
+.game-canvas.is-hovering-mirror {
+  cursor: pointer;
 }
 
 body.is-title-screen {
@@ -826,30 +830,123 @@ body.is-title-screen {
 }
 
 .mirror-control {
-  min-height: 37px;
-  padding: 5px 9px;
+  min-height: 44px;
+  padding: 6px 9px;
   display: grid;
-  grid-template-columns: 25px 1fr auto;
+  grid-template-columns: 30px 1fr auto;
   align-items: center;
   gap: 9px;
-  border: 1px solid rgba(139, 206, 227, 0.12);
-  border-radius: 5px;
+  border: 1px solid rgba(139, 206, 227, 0.14);
+  border-radius: 6px;
   background: linear-gradient(100deg, rgba(92, 179, 204, 0.055), rgba(255, 255, 255, 0.012));
   text-align: left;
   cursor: pointer;
   transition:
     background 140ms ease,
-    border-color 140ms ease;
+    border-color 140ms ease,
+    box-shadow 140ms ease,
+    transform 120ms ease;
 }
 
-.mirror-control:hover {
-  border-color: rgba(98, 255, 225, 0.38);
-  background: rgba(98, 255, 225, 0.075);
+.mirror-control:hover,
+.mirror-control.is-highlighted {
+  border-color: rgba(98, 255, 225, 0.5);
+  background: rgba(98, 255, 225, 0.09);
+  box-shadow: 0 0 14px rgba(98, 255, 225, 0.08);
+}
+
+.mirror-control.is-lit {
+  border-color: rgba(98, 255, 225, 0.34);
+  background: linear-gradient(100deg, rgba(98, 255, 225, 0.12), rgba(16, 48, 56, 0.25));
+}
+
+.mirror-control.is-lit:hover,
+.mirror-control.is-lit.is-highlighted {
+  border-color: rgba(140, 255, 244, 0.72);
+  background: linear-gradient(100deg, rgba(98, 255, 225, 0.18), rgba(18, 58, 66, 0.35));
+}
+
+.mirror-control:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .mirror-control:disabled {
   cursor: default;
   opacity: 0.55;
+}
+
+.control-dial {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(129, 211, 232, 0.32);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(16, 47, 60, 0.9), rgba(8, 23, 35, 0.95));
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.mirror-control.is-lit .control-dial {
+  border-color: rgba(98, 255, 225, 0.72);
+  box-shadow: 0 0 10px rgba(98, 255, 225, 0.22);
+}
+
+.control-dial svg {
+  width: 22px;
+  height: 22px;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.control-dial-blade {
+  stroke: #c8fff9;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.control-dial-back {
+  stroke: rgba(126, 179, 198, 0.5);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.control-dial-tick {
+  stroke: rgba(139, 206, 227, 0.28);
+  stroke-width: 1;
+}
+
+.control-info {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.control-direction {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--faint);
+  font: 8px var(--font-mono);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.control-direction.is-lit {
+  color: var(--mint);
+}
+
+.control-direction-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.control-direction.is-lit .control-direction-dot {
+  background: var(--mint-bright);
+  box-shadow: 0 0 7px rgba(98, 255, 225, 0.75);
 }
 
 .pilot-card {
@@ -1160,7 +1257,7 @@ body.is-title-screen {
   }
 
   .mirror-control {
-    grid-template-columns: 22px 1fr;
+    grid-template-columns: 28px 1fr;
   }
 
   .control-action {

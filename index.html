@@ -82,7 +82,7 @@
               </div>
 
               <div class="puzzle-stage">
-                <div class="board-frame">
+                  <div class="board-frame">
                   <div
                     class="game-board"
                     id="game-board"
@@ -92,7 +92,7 @@
                     <canvas
                       class="game-canvas"
                       id="game-canvas"
-                      aria-label="The filament puzzle board. Use the mirror controls to turn a mirror."
+                      aria-label="The filament puzzle board. Click any mirror to rotate it and change the light direction."
                       aria-describedby="mirrors-instruction pilot-instructions"
                     ></canvas>
                     <div class="edge-marker source-marker" id="source-marker" aria-hidden="true">
@@ -121,7 +121,7 @@
                   <span class="status-spark" aria-hidden="true">✳</span>
                   <span id="status-text">The filament is waiting for you.</span>
                 </p>
-                <span class="panel-hint">CLICK A MIRROR TO TURN IT</span>
+                <span class="panel-hint">CLICK MIRROR OR TURN CONTROL</span>
               </div>
             </div>
 
@@ -147,7 +147,7 @@
                   <span class="mirror-count" id="mirror-count">04 PIECES</span>
                 </div>
                 <p class="mirrors-instruction" id="mirrors-instruction">
-                  Click a mirror on the board, or use a numbered control to turn it.
+                  Click a mirror or its TURN control to flip its angle. Press 1–5 to turn a numbered mirror.
                 </p>
                 <div class="mirror-list" id="mirror-list" aria-label="Mirror controls"></div>
               </div>
@@ -189,7 +189,7 @@
                   </svg>
                 </button>
               </div>
-              <p class="keyboard-hint">Prefer a keyboard? Tab to a mirror and press enter.</p>
+              <p class="keyboard-hint">Prefer a keyboard? Press 1–5 or Tab to a mirror and hit Enter.</p>
             </aside>
           </div>
         </section>

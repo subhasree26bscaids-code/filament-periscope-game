@@ -23,6 +23,7 @@ const LAB_OBJECTS = new Map([
   ["5,6", "battery stack"],
   ["6,6", "storage cabinet"],
 ]);
+const PLAYER_COLLISION_HALF_SIZE = 0.36;
 
 const missions = [
   {
@@ -102,6 +103,8 @@ if (!context) {
 
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const PLAYER_MOVE_DURATION = 0.16;
+const MIRROR_ROTATE_SPEED = 14;
+const MIRROR_FLASH_DURATION = 0.35;
 
 let missionIndex = 0;
 let mirrors = [];
@@ -111,6 +114,8 @@ let currentTrace = null;
 let animationTime = 0;
 let previousFrameTime = 0;
 let animationFrameId = null;
+let hoveredMirrorIndex = -1;
+let focusedMirrorIndex = -1;
 const player = {
   x: 3,
   y: 6,
@@ -132,7 +137,35 @@ function getMission() {
 
 function isWalkable(x, y) {
   if (x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return false;
-  return LAB_LAYOUT[y][x] !== "W";
+  return LAB_LAYOUT[y][x] !== "W" && !LAB_OBJECTS.has(`${x},${y}`);
+}
+
+function canPlayerMoveTo(targetX, targetY) {
+  const moveX = targetX - player.x;
+  const moveY = targetY - player.y;
+  if (Math.abs(moveX) + Math.abs(moveY) !== 1) return false;
+
+  const startX = player.x + 0.5;
+  const startY = player.y + 0.5;
+  const endX = targetX + 0.5;
+  const endY = targetY + 0.5;
+  const left = Math.min(startX, endX) - PLAYER_COLLISION_HALF_SIZE;
+  const right = Math.max(startX, endX) + PLAYER_COLLISION_HALF_SIZE;
+  const top = Math.min(startY, endY) - PLAYER_COLLISION_HALF_SIZE;
+  const bottom = Math.max(startY, endY) + PLAYER_COLLISION_HALF_SIZE;
+
+  if (left < 0 || top < 0 || right > BOARD_SIZE || bottom > BOARD_SIZE) return false;
+
+  for (let y = 0; y < BOARD_SIZE; y += 1) {
+    for (let x = 0; x < BOARD_SIZE; x += 1) {
+      if (!isWalkable(x, y)) {
+        const overlapsObstacle = right > x && left < x + 1 && bottom > y && top < y + 1;
+        if (overlapsObstacle) return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 function getDirectionVector(direction) {
@@ -149,6 +182,22 @@ function getExitPoint(x, y, direction) {
   return { x: x + 0.5, y: BOARD_SIZE };
 }
 
+function getMirrorAngle(orientation) {
+  return orientation === "/" ? -Math.PI / 4 : Math.PI / 4;
+}
+
+function getDirectionLabel(dx, dy) {
+  if (dx > 0) return "EAST →";
+  if (dx < 0) return "WEST ←";
+  if (dy < 0) return "NORTH ↑";
+  if (dy > 0) return "SOUTH ↓";
+  return "";
+}
+
+function formatGridCell(x, y) {
+  return `${String.fromCharCode(65 + y)}${x + 1}`;
+}
+
 function traceFilament() {
   const mission = getMission();
   const direction = getDirectionVector(mission.source.direction);
@@ -156,6 +205,7 @@ function traceFilament() {
   let mirrorLoop = false;
   const visitedStates = new Set();
   const pathCells = new Set();
+  const mirrorHits = new Map();
   const points = [{ x: 0, y: y + 0.5 }, { x: x + 0.5, y: y + 0.5 }];
 
   for (let step = 0; step < BOARD_SIZE * BOARD_SIZE * 4; step += 1) {
@@ -169,12 +219,23 @@ function traceFilament() {
     visitedStates.add(state);
     pathCells.add(`${x},${y}`);
 
-    const mirror = mirrors.find((item) => item.x === x && item.y === y);
-    if (mirror) {
+    const mirrorIndex = mirrors.findIndex((item) => item.x === x && item.y === y);
+    if (mirrorIndex !== -1) {
+      const mirror = mirrors[mirrorIndex];
+      const inDx = direction.dx;
+      const inDy = direction.dy;
       if (mirror.orientation === "/") {
         [direction.dx, direction.dy] = [-direction.dy, -direction.dx];
       } else {
         [direction.dx, direction.dy] = [direction.dy, direction.dx];
+      }
+      if (!mirrorHits.has(mirrorIndex)) {
+        mirrorHits.set(mirrorIndex, {
+          inDx,
+          inDy,
+          outDx: direction.dx,
+          outDy: direction.dy,
+        });
       }
     }
 
@@ -194,7 +255,7 @@ function traceFilament() {
         y === mission.target.y;
 
       points.push(getExitPoint(x, y, direction));
-      return { points, pathCells, reachesTarget, mirrorLoop: false };
+      return { points, pathCells, mirrorHits, reachesTarget, mirrorLoop: false };
     }
 
     x = nextX;
@@ -202,7 +263,7 @@ function traceFilament() {
     points.push({ x: x + 0.5, y: y + 0.5 });
   }
 
-  return { points, pathCells, reachesTarget: false, mirrorLoop };
+  return { points, pathCells, mirrorHits, reachesTarget: false, mirrorLoop };
 }
 
 function formatReceiver(target) {
@@ -416,6 +477,282 @@ function drawWallEquipment(left, top, cellSize, objectName = "wall") {
   context.shadowBlur = 0;
 }
 
+function drawSourceEmitter(cellSize, time) {
+  const mission = getMission();
+  const centerY = (mission.source.y + 0.5) * cellSize;
+  const pulse = 0.75 + (Math.sin(time * 3.6) + 1) * 0.125;
+
+  context.save();
+  context.translate(0, centerY);
+
+  // Periscope inlet flange
+  context.fillStyle = "#163d4f";
+  context.strokeStyle = "rgba(125, 249, 236, 0.8)";
+  context.lineWidth = 1.2;
+  drawRoundedRectangle(-2, -cellSize * 0.22, cellSize * 0.14, cellSize * 0.44, 3);
+  context.fill();
+  context.stroke();
+
+  // Glowing emitter lens pointing into the board
+  context.beginPath();
+  context.moveTo(cellSize * 0.11, -cellSize * 0.12);
+  context.lineTo(cellSize * 0.22, 0);
+  context.lineTo(cellSize * 0.11, cellSize * 0.12);
+  context.closePath();
+  context.fillStyle = `rgba(158, 255, 245, ${pulse})`;
+  context.shadowColor = "#62ffe1";
+  context.shadowBlur = 10;
+  context.fill();
+  context.restore();
+}
+
+function drawReceiverSocket(cellSize, time, reachesTarget) {
+  const mission = getMission();
+  const target = mission.target;
+  const pulse = 0.65 + (Math.sin(time * 4) + 1) * 0.175;
+  let px = (target.x + 0.5) * cellSize;
+  let py = (target.y + 0.5) * cellSize;
+  let rotation = 0;
+
+  if (target.edge === "right") {
+    px = BOARD_SIZE * cellSize;
+    rotation = 0;
+  } else if (target.edge === "left") {
+    px = 0;
+    rotation = Math.PI;
+  } else if (target.edge === "top") {
+    py = 0;
+    rotation = -Math.PI / 2;
+  } else {
+    py = BOARD_SIZE * cellSize;
+    rotation = Math.PI / 2;
+  }
+
+  context.save();
+  context.translate(px, py);
+  context.rotate(rotation);
+
+  const glowColor = reachesTarget ? "#62ffe1" : "#f2c978";
+  context.fillStyle = reachesTarget ? "#1a4d4c" : "#3a3020";
+  context.strokeStyle = glowColor;
+  context.lineWidth = 1.4;
+  drawRoundedRectangle(-cellSize * 0.1, -cellSize * 0.22, cellSize * 0.12, cellSize * 0.44, 3);
+  context.fill();
+  context.stroke();
+
+  // Inward-pointing target chevron
+  context.beginPath();
+  context.moveTo(-cellSize * 0.22, -cellSize * 0.09);
+  context.lineTo(-cellSize * 0.12, 0);
+  context.lineTo(-cellSize * 0.22, cellSize * 0.09);
+  context.strokeStyle = glowColor;
+  context.lineWidth = 1.8;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.globalAlpha = reachesTarget ? 1 : pulse;
+  context.shadowColor = glowColor;
+  context.shadowBlur = reachesTarget ? 12 : 6;
+  context.stroke();
+  context.restore();
+}
+
+function drawBeamArrows(points, cellSize) {
+  context.save();
+  context.strokeStyle = "rgba(218, 255, 252, 0.85)";
+  context.lineWidth = 1.5;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+
+  for (let index = 1; index < points.length; index += 1) {
+    const start = points[index - 1];
+    const end = points[index];
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 0.75) continue;
+
+    const angle = Math.atan2(dy, dx);
+    const arrowCount = Math.max(1, Math.floor(length / 1.8));
+    for (let step = 1; step <= arrowCount; step += 1) {
+      const t = step / (arrowCount + 1);
+      const ax = (start.x + dx * t) * cellSize;
+      const ay = (start.y + dy * t) * cellSize;
+      const size = Math.max(3.5, cellSize * 0.068);
+
+      context.save();
+      context.translate(ax, ay);
+      context.rotate(angle);
+      context.beginPath();
+      context.moveTo(-size * 0.65, -size * 0.8);
+      context.lineTo(size * 0.65, 0);
+      context.lineTo(-size * 0.65, size * 0.8);
+      context.stroke();
+      context.restore();
+    }
+  }
+  context.restore();
+}
+
+function drawPeriscopeMirror(mirror, index, cellSize, time, hit) {
+  const centerX = (mirror.x + 0.5) * cellSize;
+  const centerY = (mirror.y + 0.5) * cellSize;
+  const outerRadius = Math.min(28, cellSize * 0.36);
+  const isLit = Boolean(hit);
+  const isActive = started && !solved && (index === hoveredMirrorIndex || index === focusedMirrorIndex);
+  const bladeAngle = typeof mirror.angle === "number" ? mirror.angle : getMirrorAngle(mirror.orientation);
+  const flash = mirror.turnFlash > 0 ? mirror.turnFlash / MIRROR_FLASH_DURATION : 0;
+
+  context.save();
+  context.translate(centerX, centerY);
+
+  // Subtle selection / hover rotation ring
+  if (isActive) {
+    const hoverPulse = 0.72 + (Math.sin(time * 5.2) + 1) * 0.14;
+    context.save();
+    context.beginPath();
+    context.setLineDash([4, 4]);
+    context.lineDashOffset = -time * 10;
+    context.arc(0, 0, outerRadius + 5.5, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(116, 255, 239, ${hoverPulse})`;
+    context.lineWidth = 1.4;
+    context.stroke();
+    context.restore();
+  }
+
+  // Click/turn ripple feedback
+  if (flash > 0) {
+    context.beginPath();
+    context.arc(0, 0, outerRadius + (1 - flash) * 10, 0, Math.PI * 2);
+    context.strokeStyle = `rgba(158, 255, 245, ${flash * 0.75})`;
+    context.lineWidth = 1.6;
+    context.stroke();
+  }
+
+  // Circular periscope turntable base
+  const housing = context.createRadialGradient(-outerRadius * 0.2, -outerRadius * 0.2, 2, 0, 0, outerRadius);
+  if (isLit) {
+    housing.addColorStop(0, "#245452");
+    housing.addColorStop(1, "#0f2a2d");
+  } else {
+    housing.addColorStop(0, "#1c3c4c");
+    housing.addColorStop(1, "#0b1f2c");
+  }
+  context.beginPath();
+  context.arc(0, 0, outerRadius, 0, Math.PI * 2);
+  context.fillStyle = housing;
+  context.fill();
+  context.strokeStyle = isActive
+    ? "#a8fff5"
+    : isLit
+      ? "rgba(128, 255, 242, 0.92)"
+      : "rgba(129, 211, 232, 0.62)";
+  context.lineWidth = isActive ? 1.8 : 1.25;
+  context.stroke();
+
+  // Compass tick marks around the turntable rim (N, E, S, W + diagonals)
+  for (let tick = 0; tick < 8; tick += 1) {
+    const tickAngle = tick * (Math.PI / 4);
+    const isCardinal = tick % 2 === 0;
+    const inner = outerRadius - (isCardinal ? 4.5 : 3);
+    const outer = outerRadius - 0.8;
+    context.beginPath();
+    context.moveTo(Math.cos(tickAngle) * inner, Math.sin(tickAngle) * inner);
+    context.lineTo(Math.cos(tickAngle) * outer, Math.sin(tickAngle) * outer);
+    context.strokeStyle = isCardinal ? "rgba(173, 238, 247, 0.5)" : "rgba(130, 198, 219, 0.26)";
+    context.lineWidth = isCardinal ? 1.15 : 0.9;
+    context.stroke();
+  }
+
+  // Outgoing direction chevron right on the turntable rim when lit
+  if (hit) {
+    const outAngle = Math.atan2(hit.outDy, hit.outDx);
+    context.save();
+    context.rotate(outAngle);
+    context.beginPath();
+    context.arc(0, 0, outerRadius + 0.5, -0.45, 0.45);
+    context.strokeStyle = "#8afff2";
+    context.lineWidth = 2.6;
+    context.shadowColor = "#62ffe1";
+    context.shadowBlur = 10;
+    context.stroke();
+
+    const tip = outerRadius + 6.5;
+    context.beginPath();
+    context.moveTo(tip - 5, -4);
+    context.lineTo(tip, 0);
+    context.lineTo(tip - 5, 4);
+    context.fillStyle = "#e6ffff";
+    context.fill();
+    context.restore();
+  }
+
+  // Rotatable mirror blade assembly
+  context.save();
+  context.rotate(bladeAngle);
+
+  const bladeHalf = outerRadius * 0.66;
+
+  // Metallic mounting plate behind mirror glass
+  context.beginPath();
+  context.moveTo(-bladeHalf, 2.2);
+  context.lineTo(bladeHalf, 2.2);
+  context.strokeStyle = "rgba(63, 114, 134, 0.8)";
+  context.lineWidth = 4;
+  context.lineCap = "round";
+  context.stroke();
+
+  // Bright reflective glass edge
+  context.beginPath();
+  context.moveTo(-bladeHalf, 0);
+  context.lineTo(bladeHalf, 0);
+  context.strokeStyle = isLit ? "#e4ffff" : "#c0fff9";
+  context.lineWidth = 3;
+  context.lineCap = "round";
+  context.shadowColor = isLit ? "#62ffe1" : "rgba(83, 255, 239, 0.55)";
+  context.shadowBlur = isLit ? 12 : 5;
+  context.stroke();
+  context.shadowBlur = 0;
+
+  // Subtle mirror orientation pegs at each tip
+  [-bladeHalf, bladeHalf].forEach((tipX) => {
+    context.beginPath();
+    context.arc(tipX, 0, 2.2, 0, Math.PI * 2);
+    context.fillStyle = isLit ? "#62ffe1" : "#8dd7e8";
+    context.fill();
+  });
+
+  // Center pivot pin
+  context.beginPath();
+  context.arc(0, 0, 3.1, 0, Math.PI * 2);
+  context.fillStyle = "#0a1e2b";
+  context.fill();
+  context.strokeStyle = isLit ? "#9efff5" : "rgba(165, 229, 240, 0.85)";
+  context.lineWidth = 1.2;
+  context.stroke();
+
+  context.restore();
+
+  // Compact numbered badge in top-left corner of cell so players match board <-> panel
+  const badgeX = -cellSize * 0.34;
+  const badgeY = -cellSize * 0.34;
+  context.font = `500 ${Math.max(8, Math.round(cellSize * 0.135))}px "DM Mono", monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = isLit ? "#9ef6f0" : isActive ? "#e9f5ff" : "rgba(145, 168, 186, 0.85)";
+  context.fillText(String(index + 1), badgeX, badgeY);
+
+  // Subtle "turn" cue in bottom-right corner when hovering or focused
+  if (isActive) {
+    const cueX = cellSize * 0.34;
+    const cueY = cellSize * 0.33;
+    context.font = `600 ${Math.max(9, Math.round(cellSize * 0.16))}px "DM Sans", sans-serif`;
+    context.fillStyle = "#9ef6f0";
+    context.fillText("↻", cueX, cueY);
+  }
+
+  context.restore();
+}
+
 function drawBoard(trace = currentTrace, time = animationTime) {
   if (!trace) return;
 
@@ -433,6 +770,8 @@ function drawBoard(trace = currentTrace, time = animationTime) {
 
   context.clearRect(0, 0, width, height);
   drawLaboratory(cellSize);
+  drawSourceEmitter(cellSize, time);
+  drawReceiverSocket(cellSize, time, trace.reachesTarget);
 
   trace.pathCells.forEach((position) => {
     if (illuminatedMirrors.has(position)) return;
@@ -466,6 +805,8 @@ function drawBoard(trace = currentTrace, time = animationTime) {
   context.stroke();
   context.shadowBlur = 0;
 
+  drawBeamArrows(trace.points, cellSize);
+
   const endpoint = trace.points[trace.points.length - 1];
   context.beginPath();
   context.arc(endpoint.x * cellSize, endpoint.y * cellSize, 2.5 + pulse * 1.2, 0, Math.PI * 2);
@@ -475,34 +816,9 @@ function drawBoard(trace = currentTrace, time = animationTime) {
   context.fill();
   context.shadowBlur = 0;
 
-  mirrors.forEach((mirror) => {
-    const centerX = (mirror.x + 0.5) * cellSize;
-    const centerY = (mirror.y + 0.5) * cellSize;
-    const size = Math.min(31, cellSize * 0.55);
-    const isLit = illuminatedMirrors.has(`${mirror.x},${mirror.y}`);
-
-    drawRoundedRectangle(centerX - size / 2, centerY - size / 2, size, size, 6);
-    context.fillStyle = isLit ? "#1b3935" : "rgba(19, 39, 42, 0.96)";
-    context.fill();
-    context.strokeStyle = isLit ? "rgba(140, 255, 244, 0.94)" : "rgba(129, 211, 232, 0.7)";
-    context.lineWidth = 1;
-    context.stroke();
-
-    context.beginPath();
-    if (mirror.orientation === "/") {
-      context.moveTo(centerX - size * 0.19, centerY + size * 0.24);
-      context.lineTo(centerX + size * 0.19, centerY - size * 0.24);
-    } else {
-      context.moveTo(centerX - size * 0.19, centerY - size * 0.24);
-      context.lineTo(centerX + size * 0.19, centerY + size * 0.24);
-    }
-    context.strokeStyle = "#c0fff9";
-    context.lineWidth = 2;
-    context.lineCap = "round";
-    context.shadowColor = "rgba(83, 255, 239, 0.55)";
-    context.shadowBlur = isLit ? 9 : 4;
-    context.stroke();
-    context.shadowBlur = 0;
+  mirrors.forEach((mirror, index) => {
+    const hit = trace.mirrorHits ? trace.mirrorHits.get(index) : null;
+    drawPeriscopeMirror(mirror, index, cellSize, time, hit);
   });
 
   drawTravelingSignal(trace.points, time, cellSize);
@@ -647,6 +963,20 @@ function drawSurveyDrone(cellSize, time) {
 
 function updateGame(deltaTime) {
   animationTime += deltaTime;
+
+  mirrors.forEach((mirror) => {
+    const targetAngle = getMirrorAngle(mirror.orientation);
+    const angleDiff = targetAngle - mirror.angle;
+    if (Math.abs(angleDiff) < 0.002) {
+      mirror.angle = targetAngle;
+    } else {
+      mirror.angle += angleDiff * Math.min(1, deltaTime * MIRROR_ROTATE_SPEED);
+    }
+    if (mirror.turnFlash > 0) {
+      mirror.turnFlash = Math.max(0, mirror.turnFlash - deltaTime);
+    }
+  });
+
   if (!player.moving) return;
 
   player.moveElapsed = Math.min(player.moveElapsed + deltaTime, PLAYER_MOVE_DURATION);
@@ -683,7 +1013,7 @@ function beginPlayerMove(dx, dy) {
   const targetX = Math.max(0, Math.min(BOARD_SIZE - 1, Math.round(player.x) + dx));
   const targetY = Math.max(0, Math.min(BOARD_SIZE - 1, Math.round(player.y) + dy));
   if (targetX === player.x && targetY === player.y) return false;
-  if (!isWalkable(targetX, targetY)) return false;
+  if (!canPlayerMoveTo(targetX, targetY)) return false;
 
   player.startX = player.x;
   player.startY = player.y;
@@ -732,6 +1062,17 @@ function handlePlayerKeydown(event) {
   if (!started || event.altKey || event.ctrlKey || event.metaKey) return;
 
   const key = event.key.toLowerCase();
+
+  // Number keys 1-9 rotate the matching mirror directly
+  if (/^[1-9]$/.test(key) && !solved) {
+    const mirrorIndex = Number(key) - 1;
+    if (mirrorIndex < mirrors.length) {
+      event.preventDefault();
+      toggleMirror(mirrorIndex);
+      return;
+    }
+  }
+
   const directions = {
     arrowup: [0, -1],
     w: [0, -1],
@@ -836,6 +1177,9 @@ function updateBoard() {
   } else if (currentTrace.reachesTarget) {
     if (!solved) {
       solved = true;
+      hoveredMirrorIndex = -1;
+      focusedMirrorIndex = -1;
+      cells.canvas.classList.remove("is-hovering-mirror");
       setStatus(
         missionIndex === missions.length - 1
           ? "A little light, all the way home."
@@ -860,10 +1204,56 @@ function updateBoard() {
         : "Final signal"
       : "Next signal";
   cells.resetButton.disabled = !started;
-  cells.mirrorList.querySelectorAll("[data-mirror-index]").forEach((button) => {
-    button.disabled = !started || solved;
-  });
+  updateMirrorControls();
   cells.missionCount.innerHTML = `${String(missionIndex + 1).padStart(2, "0")} <span>/</span> 03`;
+}
+
+function getMirrorAtPoint(clientX, clientY) {
+  const bounds = cells.canvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height) return -1;
+
+  const gridX = ((clientX - bounds.left) / bounds.width) * BOARD_SIZE;
+  const gridY = ((clientY - bounds.top) / bounds.height) * BOARD_SIZE;
+  const cellX = Math.floor(gridX);
+  const cellY = Math.floor(gridY);
+
+  const exactIndex = mirrors.findIndex((mirror) => mirror.x === cellX && mirror.y === cellY);
+  if (exactIndex !== -1) return exactIndex;
+
+  // Generous fallback for near-edge clicks without stealing clicks from adjacent mirrors
+  let closestIndex = -1;
+  let closestDistance = 0.58;
+  mirrors.forEach((mirror, index) => {
+    const distance = Math.hypot(gridX - (mirror.x + 0.5), gridY - (mirror.y + 0.5));
+    if (distance < closestDistance) {
+      closestDistance = distance;
+      closestIndex = index;
+    }
+  });
+  return closestIndex;
+}
+
+function setHoveredMirror(index) {
+  if (hoveredMirrorIndex === index) return;
+  hoveredMirrorIndex = index;
+  cells.canvas.classList.toggle("is-hovering-mirror", started && !solved && index !== -1);
+  syncMirrorHighlightClasses();
+  if (motionPreference.matches || !started) drawBoard();
+}
+
+function setFocusedMirror(index) {
+  if (focusedMirrorIndex === index) return;
+  focusedMirrorIndex = index;
+  syncMirrorHighlightClasses();
+  if (motionPreference.matches || !started) drawBoard();
+}
+
+function syncMirrorHighlightClasses() {
+  cells.mirrorList.querySelectorAll("[data-mirror-index]").forEach((button) => {
+    const index = Number(button.dataset.mirrorIndex);
+    const active = started && !solved && (index === hoveredMirrorIndex || index === focusedMirrorIndex);
+    button.classList.toggle("is-highlighted", active);
+  });
 }
 
 function createMirrorButton(mirror, index) {
@@ -871,28 +1261,68 @@ function createMirrorButton(mirror, index) {
   button.type = "button";
   button.className = "mirror-control";
   button.dataset.mirrorIndex = String(index);
-  button.setAttribute(
-    "aria-label",
-    `Mirror ${index + 1}, ${mirror.orientation === "/" ? "slash" : "backslash"}. Turn mirror.`,
-  );
   button.innerHTML = `
-    <span class="control-glyph" aria-hidden="true"></span>
-    <span class="control-label">MIRROR ${String(index + 1).padStart(2, "0")}</span>
+    <span class="control-dial" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        <line class="control-dial-tick" x1="12" y1="2" x2="12" y2="5" />
+        <line class="control-dial-tick" x1="12" y1="19" x2="12" y2="22" />
+        <line class="control-dial-tick" x1="2" y1="12" x2="5" y2="12" />
+        <line class="control-dial-tick" x1="19" y1="12" x2="22" y2="12" />
+        <line class="control-dial-back" x1="5" y1="13.8" x2="19" y2="13.8" />
+        <line class="control-dial-blade" x1="5" y1="12" x2="19" y2="12" />
+      </svg>
+    </span>
+    <span class="control-info">
+      <span class="control-label">MIRROR ${String(index + 1).padStart(2, "0")} · ${formatGridCell(mirror.x, mirror.y)}</span>
+      <span class="control-direction"><span class="control-direction-dot" aria-hidden="true"></span><span class="control-direction-text">45° /</span></span>
+    </span>
     <span class="control-action">TURN <span aria-hidden="true">↻</span></span>
   `;
-  button.querySelector(".control-glyph").textContent = mirror.orientation;
   return button;
 }
 
-function toggleMirror(index) {
-  if (!started || solved) return;
+function updateMirrorControls() {
+  cells.mirrorList.querySelectorAll("[data-mirror-index]").forEach((button) => {
+    const index = Number(button.dataset.mirrorIndex);
+    const mirror = mirrors[index];
+    if (!mirror) return;
 
-  mirrors[index].orientation = mirrors[index].orientation === "/" ? "\\" : "/";
+    const hit = currentTrace && currentTrace.mirrorHits ? currentTrace.mirrorHits.get(index) : null;
+    const isLit = Boolean(hit);
+    const angleDeg = mirror.orientation === "/" ? -45 : 45;
+    const orientationLabel = mirror.orientation === "/" ? "NE–SW /" : "NW–SE \\";
+    const directionText = hit
+      ? `${orientationLabel} · OUT ${getDirectionLabel(hit.outDx, hit.outDy)}`
+      : orientationLabel;
+
+    button.disabled = !started || solved;
+    button.classList.toggle("is-lit", isLit);
+    button.setAttribute(
+      "aria-label",
+      `Mirror ${index + 1} at ${formatGridCell(mirror.x, mirror.y)}, ${mirror.orientation === "/" ? "slash" : "backslash"}${hit ? `, directing light ${getDirectionLabel(hit.outDx, hit.outDy)}` : ""}. Rotate mirror.`,
+    );
+
+    const dialSvg = button.querySelector(".control-dial svg");
+    if (dialSvg) dialSvg.style.transform = `rotate(${angleDeg}deg)`;
+
+    const directionEl = button.querySelector(".control-direction");
+    const directionTextEl = button.querySelector(".control-direction-text");
+    if (directionEl) directionEl.classList.toggle("is-lit", isLit);
+    if (directionTextEl) directionTextEl.textContent = directionText;
+  });
+
+  syncMirrorHighlightClasses();
+}
+
+function toggleMirror(index) {
+  if (!started || solved || index < 0 || index >= mirrors.length) return;
+
   const mirror = mirrors[index];
-  const button = cells.mirrorList.querySelector(`[data-mirror-index="${index}"]`);
-  const orientationName = mirror.orientation === "/" ? "slash" : "backslash";
-  button.setAttribute("aria-label", `Mirror ${index + 1}, ${orientationName}. Turn mirror.`);
-  button.querySelector(".control-glyph").textContent = mirror.orientation;
+  mirror.orientation = mirror.orientation === "/" ? "\\" : "/";
+  mirror.turnFlash = motionPreference.matches ? 0 : MIRROR_FLASH_DURATION;
+  if (motionPreference.matches) {
+    mirror.angle = getMirrorAngle(mirror.orientation);
+  }
   updateBoard();
 }
 
@@ -904,16 +1334,32 @@ function handleMirrorClick(event) {
 function handleCanvasClick(event) {
   if (!started || solved) return;
 
-  const bounds = cells.canvas.getBoundingClientRect();
-  const x = Math.floor(((event.clientX - bounds.left) / bounds.width) * BOARD_SIZE);
-  const y = Math.floor(((event.clientY - bounds.top) / bounds.height) * BOARD_SIZE);
-  const index = mirrors.findIndex((mirror) => mirror.x === x && mirror.y === y);
+  const index = getMirrorAtPoint(event.clientX, event.clientY);
   if (index !== -1) toggleMirror(index);
+}
+
+function handleCanvasPointerMove(event) {
+  if (!started || solved) {
+    setHoveredMirror(-1);
+    return;
+  }
+  setHoveredMirror(getMirrorAtPoint(event.clientX, event.clientY));
+}
+
+function handleCanvasPointerLeave() {
+  setHoveredMirror(-1);
 }
 
 function renderMission() {
   const mission = getMission();
-  mirrors = mission.mirrors.map((mirror) => ({ ...mirror }));
+  mirrors = mission.mirrors.map((mirror) => ({
+    ...mirror,
+    angle: getMirrorAngle(mirror.orientation),
+    turnFlash: 0,
+  }));
+  hoveredMirrorIndex = -1;
+  focusedMirrorIndex = -1;
+  cells.canvas.classList.remove("is-hovering-mirror");
   solved = false;
   player.x = 3;
   player.y = 6;
@@ -943,7 +1389,21 @@ function renderMission() {
 }
 
 cells.canvas.addEventListener("click", handleCanvasClick);
+cells.canvas.addEventListener("pointermove", handleCanvasPointerMove);
+cells.canvas.addEventListener("pointerleave", handleCanvasPointerLeave);
 cells.mirrorList.addEventListener("click", handleMirrorClick);
+cells.mirrorList.addEventListener("pointerover", (event) => {
+  const button = event.target.closest("[data-mirror-index]");
+  if (button) setFocusedMirror(Number(button.dataset.mirrorIndex));
+});
+cells.mirrorList.addEventListener("pointerleave", () => setFocusedMirror(-1));
+cells.mirrorList.addEventListener("focusin", (event) => {
+  const button = event.target.closest("[data-mirror-index]");
+  if (button) setFocusedMirror(Number(button.dataset.mirrorIndex));
+});
+cells.mirrorList.addEventListener("focusout", (event) => {
+  if (!cells.mirrorList.contains(event.relatedTarget)) setFocusedMirror(-1);
+});
 cells.startButton.addEventListener("click", () => {
   cells.gameApp.inert = false;
   cells.gameApp.removeAttribute("aria-hidden");
