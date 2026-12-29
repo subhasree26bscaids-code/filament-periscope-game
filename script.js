@@ -200,8 +200,8 @@ function drawBoard(trace = traceFilament()) {
     const [x, y] = position.split(",").map(Number);
     context.beginPath();
     context.arc((x + 0.5) * cellSize, (y + 0.5) * cellSize, 2, 0, Math.PI * 2);
-    context.fillStyle = "rgba(189, 255, 214, 0.7)";
-    context.shadowColor = "rgba(141, 242, 188, 0.8)";
+    context.fillStyle = "rgba(139, 255, 248, 0.8)";
+    context.shadowColor = "rgba(83, 255, 239, 0.85)";
     context.shadowBlur = 9;
     context.fill();
     context.shadowBlur = 0;
@@ -216,12 +216,12 @@ function drawBoard(trace = traceFilament()) {
   });
   context.lineCap = "round";
   context.lineJoin = "round";
-  context.strokeStyle = "rgba(145, 255, 187, 0.32)";
+  context.strokeStyle = "rgba(77, 244, 255, 0.34)";
   context.lineWidth = 12;
-  context.shadowColor = "rgba(157, 255, 196, 0.72)";
+  context.shadowColor = "rgba(71, 245, 255, 0.82)";
   context.shadowBlur = 17;
   context.stroke();
-  context.strokeStyle = "#baffcf";
+  context.strokeStyle = "#9efff5";
   context.lineWidth = 1.8;
   context.shadowBlur = 5;
   context.stroke();
@@ -230,8 +230,8 @@ function drawBoard(trace = traceFilament()) {
   const endpoint = trace.points[trace.points.length - 1];
   context.beginPath();
   context.arc(endpoint.x * cellSize, endpoint.y * cellSize, 3.5, 0, Math.PI * 2);
-  context.fillStyle = "#dcffe3";
-  context.shadowColor = "rgba(157, 255, 196, 0.95)";
+  context.fillStyle = "#e2ffff";
+  context.shadowColor = "rgba(71, 245, 255, 0.95)";
   context.shadowBlur = 12;
   context.fill();
   context.shadowBlur = 0;
@@ -245,7 +245,7 @@ function drawBoard(trace = traceFilament()) {
     drawRoundedRectangle(centerX - size / 2, centerY - size / 2, size, size, 6);
     context.fillStyle = isLit ? "#1b3935" : "rgba(19, 39, 42, 0.96)";
     context.fill();
-    context.strokeStyle = isLit ? "rgba(184, 240, 206, 0.88)" : "rgba(178, 224, 199, 0.6)";
+    context.strokeStyle = isLit ? "rgba(140, 255, 244, 0.94)" : "rgba(129, 211, 232, 0.7)";
     context.lineWidth = 1;
     context.stroke();
 
@@ -257,10 +257,10 @@ function drawBoard(trace = traceFilament()) {
       context.moveTo(centerX - size * 0.19, centerY - size * 0.24);
       context.lineTo(centerX + size * 0.19, centerY + size * 0.24);
     }
-    context.strokeStyle = "#b8f0ce";
+    context.strokeStyle = "#c0fff9";
     context.lineWidth = 2;
     context.lineCap = "round";
-    context.shadowColor = "rgba(141, 242, 188, 0.48)";
+    context.shadowColor = "rgba(83, 255, 239, 0.55)";
     context.shadowBlur = isLit ? 9 : 4;
     context.stroke();
     context.shadowBlur = 0;
