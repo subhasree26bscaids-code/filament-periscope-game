@@ -1,6 +1,6 @@
 # Filament Periscope
 
-A small, standalone mirror-routing puzzle made with plain HTML, CSS, and JavaScript. Turn the mirrors to guide the glowing filament from the periscope to the receiver and find all four signals.
+A small, standalone mirror-routing puzzle made with plain HTML, CSS, and JavaScript. Turn the mirrors to guide the glowing filament from the periscope to the receiver and find all five signals.
 
 ## Run the game
 
@@ -20,7 +20,7 @@ filament-periscope-game/
 `-- README.md
 ```
 
-Select **Play** to enter Level 1, a safe training lab with on-screen objectives. Move to the marked pad, rotate the two periscopes to route the beam, activate switch A, then pass through Door A to the marked exit. Move Kestrel along the lab corridors with WASD or the arrow keys. Later signals add patrolling red security drones and sparking electric floors; contact restarts the current signal and closes its doors. Activate a nearby switch with **E** or click its panel while standing beside it; each switch controls its matching lettered door. The switch readout and door lighting show their current state. Click a mirror on the canvas or its **TURN** control to rotate it; press **1–5** to rotate a numbered mirror. Each mirror shows its diagonal and, when hit by the beam, its outgoing direction. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
+Select **Play** to enter Level 1, a safe training lab with on-screen objectives. Move to the marked pad, rotate the two periscopes to route the beam, activate switch A, then pass through Door A to the marked exit. Move Kestrel along the lab corridors with WASD or the arrow keys. Later signals add patrolling red security drones and sparking electric floors; contact restarts the current signal and closes its doors. Activate a nearby switch with **E** or click its panel while standing beside it; each switch controls its matching lettered door. The switch readout and door lighting show their current state. Click a mirror on the canvas or its **TURN** control to rotate it; press **1–6** to rotate a numbered mirror. Each mirror shows its diagonal and, when hit by the beam, its outgoing direction. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
 
 ## Level 2 walkthrough
 
@@ -39,5 +39,13 @@ After routing the beam, move left twice from **G4** to **G2** and press **E** to
 The reactor beam enters from **D1** and exits at **G02**. Set the mirrors to `1 /`, `2 /`, `3 \`, `4 /`, `5 /` to light receivers **R1** at **C3**, **R2** at **D5**, and **R3** at **E3**, then reach the south collector. The marked reactor core at **F4** blocks the route through the middle of the lab.
 
 Avoid the reactor surges at **F3** and **E1**, plus the electric floor at **F5**. From the starting tile **G4**, move left to **G2**, then up to switch A at **F2** and press **E**. Follow the dashed reactor conduit north and east through Door A at **E4** to switch B at **D6**. Activate B to open Door B at **B6**, then move north through it to the exhaust exit at **A6**. Contact with any surge or electric floor restarts the beam puzzle and closes both doors.
+
+## Level 5 final escape
+
+Route the beam from **D1** through relays **C3**, **B4**, **D5**, and **C2** to the west receiver at **B01**. Set the six mirrors to `1 /`, `2 /`, `3 \`, `4 /`, `5 \`, `6 \`. The reactor core at **F4** and sealed crate at **D7** block the lab route.
+
+The final sector has a roaming security drone, electric floors at **F1** and **F5**, and reactor surges at **E1** and **F3**. After lighting the receiver, open switch A at **F2**, then follow the conduit through Door A at **E4** to switch B at **D6**. Activate B, pass through Door B at **B6**, and wait for the drone to clear the upper corridor. Cross west through **B5–B3**, drop to **C3**, continue west through **C2–C1**, then move north through **B1** to the final exit at **A1**. Contact with the drone or any hazard resets the puzzle and closes both doors.
+
+Reaching the final exit completes the expedition and opens the victory screen. Choose **Replay the expedition** to return to the title screen.
 
 The canvas uses `requestAnimationFrame` for its signal animation, resizes with the board, and pauses when the tab is hidden or reduced motion is enabled.

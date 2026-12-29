@@ -66,7 +66,7 @@
               <h2 id="mission-title">A little light goes a long way.</h2>
             </div>
             <div class="mission-count" aria-live="polite">
-              <span class="count-value" id="mission-count">01 <span>/</span> 04</span>
+              <span class="count-value" id="mission-count">01 <span>/</span> 05</span>
               <span class="count-label">CURRENT SIGNAL</span>
             </div>
           </div>
@@ -154,7 +154,7 @@
                   <span class="mirror-count" id="mirror-count">04 PIECES</span>
                 </div>
                 <p class="mirrors-instruction" id="mirrors-instruction">
-                  Click a mirror or its TURN control to flip its angle. Press 1–5 to turn a numbered mirror.
+                  Click a mirror or its TURN control to flip its angle. Press 1–6 to turn a numbered mirror.
                 </p>
                 <div class="mirror-list" id="mirror-list" aria-label="Mirror controls"></div>
               </div>
@@ -196,7 +196,7 @@
                   </svg>
                 </button>
               </div>
-              <p class="keyboard-hint">Press 1–5 to rotate mirrors. Later signals add roaming and electric hazards.</p>
+              <p class="keyboard-hint">Press 1–6 to rotate mirrors. Later signals add roaming and electric hazards.</p>
             </aside>
           </div>
         </section>
@@ -243,12 +243,55 @@
             <path d="M4 10h12M10 5l5 5-5 5" />
           </svg>
         </button>
-        <p class="title-screen-hint">FOUR SIGNALS <span>·</span> ONE QUIET EXPEDITION</p>
+        <p class="title-screen-hint">FIVE SIGNALS <span>·</span> ONE QUIET EXPEDITION</p>
       </div>
 
       <div class="title-screen-bottomline">
         <span>FIELD TRANSMISSION <b>001</b></span>
         <span>47° 32′ N <i aria-hidden="true">/</i> 08° 33′ W</span>
+      </div>
+    </section>
+
+    <section
+      class="title-screen victory-screen"
+      id="victory-screen"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="victory-screen-heading"
+      hidden
+    >
+      <div class="title-screen-topline">
+        <span class="title-screen-brand">
+          <span class="title-screen-brand-mark" aria-hidden="true">✳</span>
+          <span>DEEP SEA SIGNAL LAB</span>
+        </span>
+        <span class="title-screen-online"><span aria-hidden="true"></span> EXPEDITION COMPLETE</span>
+      </div>
+
+      <div class="title-screen-content">
+        <p class="title-screen-kicker">FIELD TRANSMISSION / 005</p>
+        <span class="title-screen-emblem" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="m24 4 4.8 13.8L43 12l-6.7 12 7.7 10.2-14.4-2.8L24 46l-5.6-14.6L4 34.2 11.7 24 5 12l14.2 5.8L24 4Z" />
+          </svg>
+        </span>
+        <h1 id="victory-screen-heading">THE DEEP<br /><span>IS QUIET.</span></h1>
+        <p class="title-screen-intro">
+          The beacon is home. Kestrel slipped through the final security lock,
+          and every signal now points back to shore.
+        </p>
+        <button class="play-button" id="victory-button" type="button">
+          <span>REPLAY THE EXPEDITION</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M3.5 8a6.5 6.5 0 1 1 .9 5.7M3.5 3.8V8h4.2" />
+          </svg>
+        </button>
+        <p class="title-screen-hint">FIVE SIGNALS <span>·</span> ONE BEACON HOME</p>
+      </div>
+
+      <div class="title-screen-bottomline">
+        <span>KESTREL <b>RETURNED</b></span>
+        <span>THE NIGHT WATCH <i aria-hidden="true">/</i> 001</span>
       </div>
     </section>
   </body>

@@ -408,7 +408,8 @@ h1 > span {
   cursor: pointer;
 }
 
-body.is-title-screen {
+body.is-title-screen,
+body.is-victory-screen {
   overflow: hidden;
 }
 
@@ -433,6 +434,59 @@ body.is-title-screen {
 
 .title-screen[hidden] {
   display: none;
+}
+
+.victory-screen {
+  background-image:
+    radial-gradient(ellipse at 50% 43%, rgba(145, 100, 44, 0.2), transparent 30rem),
+    radial-gradient(ellipse at 50% 110%, rgba(27, 70, 111, 0.3), transparent 38rem),
+    linear-gradient(rgba(119, 188, 213, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(119, 188, 213, 0.035) 1px, transparent 1px);
+}
+
+.victory-screen::before {
+  border-color: rgba(241, 189, 105, 0.2);
+}
+
+.victory-screen .title-screen-brand-mark,
+.victory-screen .title-screen-kicker,
+.victory-screen .title-screen-content h1 span {
+  color: #f1bd69;
+}
+
+.victory-screen .title-screen-online > span {
+  background: #f1bd69;
+  box-shadow: 0 0 12px rgba(241, 189, 105, 0.7);
+}
+
+.victory-screen .title-screen-emblem {
+  border-color: rgba(241, 189, 105, 0.46);
+  background: radial-gradient(circle, rgba(241, 189, 105, 0.12), rgba(7, 17, 29, 0.08) 70%);
+  box-shadow:
+    0 0 30px rgba(241, 189, 105, 0.1),
+    inset 0 0 18px rgba(241, 189, 105, 0.06);
+}
+
+.victory-screen .title-screen-emblem svg {
+  stroke: #ffe4a5;
+}
+
+.victory-screen .play-button {
+  border-color: rgba(255, 232, 187, 0.8);
+  background: #f1bd69;
+  color: #251a08;
+  box-shadow: 0 0 28px rgba(241, 189, 105, 0.16);
+}
+
+.victory-screen .play-button:hover {
+  background: #ffe2a6;
+  box-shadow: 0 0 35px rgba(241, 189, 105, 0.3);
+}
+
+.victory-screen .title-screen-hint span,
+.victory-screen .title-screen-bottomline b,
+.victory-screen .title-screen-bottomline i {
+  color: #f1bd69;
 }
 
 .title-screen::before {
