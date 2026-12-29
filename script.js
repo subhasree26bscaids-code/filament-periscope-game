@@ -57,6 +57,8 @@ const cells = {
   gameApp: document.querySelector("#game-app"),
   startScreen: document.querySelector("#title-screen"),
   startButton: document.querySelector("#start-button"),
+  pilotState: document.querySelector("#pilot-state"),
+  pilotLocation: document.querySelector("#pilot-location"),
   missionCount: document.querySelector("#mission-count"),
   panelLabel: document.querySelector("#panel-label"),
   coordinates: document.querySelector("#coordinates"),
@@ -77,6 +79,7 @@ if (!context) {
 }
 
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+const PLAYER_MOVE_DURATION = 0.16;
 
 let missionIndex = 0;
 let mirrors = [];
@@ -86,6 +89,19 @@ let currentTrace = null;
 let animationTime = 0;
 let previousFrameTime = 0;
 let animationFrameId = null;
+const player = {
+  x: 3,
+  y: 6,
+  startX: 3,
+  startY: 6,
+  targetX: 3,
+  targetY: 6,
+  moveElapsed: 0,
+  moving: false,
+  moveDx: 1,
+  moveDy: 0,
+  tilt: 0,
+};
 
 function getMission() {
   return missions[missionIndex];
@@ -277,6 +293,7 @@ function drawBoard(trace = currentTrace, time = animationTime) {
   });
 
   drawTravelingSignal(trace.points, time, cellSize);
+  if (started) drawSurveyDrone(cellSize, time);
 }
 
 function drawTravelingSignal(points, time, cellSize) {
@@ -316,12 +333,186 @@ function drawTravelingSignal(points, time, cellSize) {
   context.shadowBlur = 0;
 }
 
+function drawSurveyDrone(cellSize, time) {
+  const unit = Math.min(1, cellSize / 36);
+  const hover = player.moving ? 0 : Math.sin(time * 3.2) * 1.2 * unit;
+  const centerX = (player.x + 0.5) * cellSize;
+  const centerY = (player.y + 0.5) * cellSize + hover;
+
+  context.save();
+  context.translate(centerX, centerY);
+  context.rotate(player.tilt);
+
+  const aura = context.createRadialGradient(0, 0, 2 * unit, 0, 0, 19 * unit);
+  aura.addColorStop(0, "rgba(63, 233, 244, 0.15)");
+  aura.addColorStop(1, "rgba(63, 233, 244, 0)");
+  context.fillStyle = aura;
+  context.beginPath();
+  context.arc(0, 0, 19 * unit, 0, Math.PI * 2);
+  context.fill();
+
+  context.save();
+  context.scale(1, 0.36);
+  context.beginPath();
+  context.ellipse(0, 17 * unit, 11 * unit, 5 * unit, 0, 0, Math.PI * 2);
+  context.fillStyle = "rgba(0, 0, 0, 0.52)";
+  context.fill();
+  context.restore();
+
+  if (player.moving) {
+    const thrust = 0.5 + (Math.sin(time * 24) + 1) * 0.2;
+    const rearX = -player.moveDx * 11 * unit;
+    const rearY = -player.moveDy * 11 * unit;
+    context.beginPath();
+    context.moveTo(rearX + player.moveDx * 4 * unit - player.moveDy * 2.5 * unit, rearY + player.moveDy * 4 * unit + player.moveDx * 2.5 * unit);
+    context.lineTo(rearX, rearY);
+    context.lineTo(rearX + player.moveDx * 4 * unit + player.moveDy * 2.5 * unit, rearY + player.moveDy * 4 * unit - player.moveDx * 2.5 * unit);
+    context.closePath();
+    context.fillStyle = `rgba(98, 255, 225, ${thrust})`;
+    context.shadowColor = "#62ffe1";
+    context.shadowBlur = 9 * unit;
+    context.fill();
+    context.shadowBlur = 0;
+  }
+
+  drawRoundedRectangle(-12 * unit, -3 * unit, 4 * unit, 8 * unit, 2 * unit);
+  context.fillStyle = "#17394a";
+  context.fill();
+  context.strokeStyle = "rgba(98, 255, 225, 0.6)";
+  context.lineWidth = 1 * unit;
+  context.stroke();
+  drawRoundedRectangle(8 * unit, -3 * unit, 4 * unit, 8 * unit, 2 * unit);
+  context.fill();
+  context.stroke();
+
+  const shell = context.createLinearGradient(0, -10 * unit, 0, 10 * unit);
+  shell.addColorStop(0, "#d9faff");
+  shell.addColorStop(0.44, "#6ea5b8");
+  shell.addColorStop(1, "#31566d");
+  drawRoundedRectangle(-10 * unit, -9 * unit, 20 * unit, 18 * unit, 6 * unit);
+  context.fillStyle = shell;
+  context.shadowColor = "rgba(75, 237, 255, 0.55)";
+  context.shadowBlur = 8 * unit;
+  context.fill();
+  context.shadowBlur = 0;
+  context.strokeStyle = "#b8faff";
+  context.lineWidth = 1 * unit;
+  context.stroke();
+
+  drawRoundedRectangle(-7 * unit, -4 * unit, 14 * unit, 8 * unit, 3 * unit);
+  context.fillStyle = "#071a2a";
+  context.fill();
+  context.strokeStyle = "rgba(98, 255, 225, 0.62)";
+  context.lineWidth = 0.8 * unit;
+  context.stroke();
+
+  const eyeHeight = Math.sin(time * 0.8) > 0.994 && !player.moving ? 0.35 : 1.1;
+  context.fillStyle = "#83fff1";
+  context.shadowColor = "#62ffe1";
+  context.shadowBlur = 6 * unit;
+  [-2.6, 2.6].forEach((eyeX) => {
+    context.beginPath();
+    context.ellipse(eyeX * unit, 0, 0.8 * unit, eyeHeight * unit, 0, 0, Math.PI * 2);
+    context.fill();
+  });
+  context.shadowBlur = 0;
+
+  context.beginPath();
+  context.moveTo(0, -9 * unit);
+  context.lineTo(0, -12 * unit);
+  context.strokeStyle = "#9ed3df";
+  context.lineWidth = 1 * unit;
+  context.stroke();
+  context.beginPath();
+  context.arc(0, -13 * unit, 1.5 * unit, 0, Math.PI * 2);
+  context.fillStyle = "#62ffe1";
+  context.shadowColor = "#62ffe1";
+  context.shadowBlur = (5 + (Math.sin(time * 3.2) + 1) * 3) * unit;
+  context.fill();
+  context.restore();
+}
+
 function updateGame(deltaTime) {
   animationTime += deltaTime;
+  if (!player.moving) return;
+
+  player.moveElapsed = Math.min(player.moveElapsed + deltaTime, PLAYER_MOVE_DURATION);
+  const progress = player.moveElapsed / PLAYER_MOVE_DURATION;
+  const easedProgress = progress * progress * (3 - 2 * progress);
+  player.x = player.startX + (player.targetX - player.startX) * easedProgress;
+  player.y = player.startY + (player.targetY - player.startY) * easedProgress;
+
+  if (progress === 1) {
+    player.x = player.targetX;
+    player.y = player.targetY;
+    player.moving = false;
+    player.tilt = 0;
+    updatePlayerReadout();
+  }
 }
 
 function renderGame() {
   drawBoard(currentTrace, animationTime);
+}
+
+function updatePlayerReadout() {
+  const x = player.moving ? player.targetX : Math.round(player.x);
+  const y = player.moving ? player.targetY : Math.round(player.y);
+  const gridPosition = `${String.fromCharCode(65 + y)}${x + 1}`;
+
+  cells.pilotState.textContent = !started ? "DOCKED" : player.moving ? "MOVING" : "IDLE";
+  cells.pilotState.classList.toggle("is-idle", started && !player.moving);
+  cells.pilotState.classList.toggle("is-moving", player.moving);
+  cells.pilotLocation.textContent = `${started ? "GRID" : "DOCKED"} · ${gridPosition}`;
+}
+
+function movePlayer(dx, dy) {
+  if (!started || player.moving) return;
+
+  const targetX = Math.max(0, Math.min(BOARD_SIZE - 1, Math.round(player.x) + dx));
+  const targetY = Math.max(0, Math.min(BOARD_SIZE - 1, Math.round(player.y) + dy));
+  if (targetX === player.x && targetY === player.y) return;
+
+  player.startX = player.x;
+  player.startY = player.y;
+  player.targetX = targetX;
+  player.targetY = targetY;
+  player.moveDx = dx;
+  player.moveDy = dy;
+  player.moveElapsed = 0;
+  player.moving = true;
+  player.tilt = dx * -0.1 + dy * 0.12;
+  updatePlayerReadout();
+
+  if (motionPreference.matches) {
+    player.x = targetX;
+    player.y = targetY;
+    player.moving = false;
+    player.tilt = 0;
+    updatePlayerReadout();
+    updateBoard();
+  }
+}
+
+function handlePlayerKeydown(event) {
+  if (!started || event.altKey || event.ctrlKey || event.metaKey) return;
+
+  const key = event.key.toLowerCase();
+  const directions = {
+    arrowup: [0, -1],
+    w: [0, -1],
+    arrowdown: [0, 1],
+    s: [0, 1],
+    arrowleft: [-1, 0],
+    a: [-1, 0],
+    arrowright: [1, 0],
+    d: [1, 0],
+  };
+  const direction = directions[key];
+  if (!direction) return;
+
+  event.preventDefault();
+  movePlayer(direction[0], direction[1]);
 }
 
 function gameLoop(timestamp) {
@@ -349,7 +540,16 @@ function handleMotionPreferenceChange() {
     window.cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
     previousFrameTime = 0;
-  } else {
+  }
+
+  if (motionPreference.matches && player.moving) {
+    player.x = player.targetX;
+    player.y = player.targetY;
+    player.moving = false;
+    player.tilt = 0;
+    updatePlayerReadout();
+    updateBoard();
+  } else if (!motionPreference.matches) {
     startRenderLoop();
   }
 }
@@ -480,6 +680,15 @@ function renderMission() {
   const mission = getMission();
   mirrors = mission.mirrors.map((mirror) => ({ ...mirror }));
   solved = false;
+  player.x = 3;
+  player.y = 6;
+  player.startX = 3;
+  player.startY = 6;
+  player.targetX = 3;
+  player.targetY = 6;
+  player.moveElapsed = 0;
+  player.moving = false;
+  player.tilt = 0;
 
   cells.panelLabel.textContent = `SIGNAL ${String(missionIndex + 1).padStart(2, "0")} — ${mission.title}`;
   cells.coordinates.textContent = `DEPTH ${mission.depth}`;
@@ -493,6 +702,7 @@ function renderMission() {
     cells.mirrorList.append(createMirrorButton(mirror, index));
   });
 
+  updatePlayerReadout();
   updateBoard();
 }
 
@@ -503,10 +713,13 @@ cells.startButton.addEventListener("click", () => {
   cells.gameApp.removeAttribute("aria-hidden");
   document.body.classList.remove("is-title-screen");
   started = true;
+  updatePlayerReadout();
   updateBoard();
   startRenderLoop();
   cells.mirrorList.querySelector("button").focus({ preventScroll: true });
 });
+
+document.addEventListener("keydown", handlePlayerKeydown);
 
 cells.resetButton.addEventListener("click", () => {
   renderMission();
@@ -523,5 +736,6 @@ document.querySelector("#mission-title").setAttribute("tabindex", "-1");
 new ResizeObserver(resizeCanvas).observe(cells.board);
 document.addEventListener("visibilitychange", handleVisibilityChange);
 motionPreference.addEventListener("change", handleMotionPreferenceChange);
+updatePlayerReadout();
 renderMission();
 resizeCanvas();

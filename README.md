@@ -20,6 +20,6 @@ filament-periscope-game/
 `-- README.md
 ```
 
-Select **Play** to start the first signal. Click a mirror on the canvas, or focus a numbered mirror control and press Enter. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
+Select **Play** to start the first signal. Move the Kestrel survey drone with WASD or the arrow keys. Click a mirror on the canvas, or focus a numbered mirror control and press Enter. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
 
 The canvas uses `requestAnimationFrame` for its signal animation, resizes with the board, and pauses when the tab is hidden or reduced motion is enabled.
