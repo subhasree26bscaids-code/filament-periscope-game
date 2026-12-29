@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="A quiet little deep-sea puzzle. Turn the mirrors, guide the filament, find your way home."
+    />
+    <meta name="theme-color" content="#071116" />
+    <title>Filament Periscope — Deep Sea Signal Lab</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="#main" aria-label="Filament Periscope home">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none">
+              <path d="M9 24V9h14v15M9 15h14" />
+              <circle cx="16" cy="15" r="3" />
+              <path d="M16 18v6" />
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-name">FILAMENT</span>
+            <span class="brand-subtitle">PERISCOPE / 01</span>
+          </span>
+        </a>
+        <div class="system-state">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>DEEP SEA SIGNAL LAB</span>
+          <span class="system-divider" aria-hidden="true"></span>
+          <span class="system-time">47° 32′ N &nbsp; 08° 33′ W</span>
+        </div>
+      </header>
+
+      <main id="main">
+        <section class="intro" aria-labelledby="page-title">
+          <div class="intro-copy">
+            <p class="eyebrow"><span>FIELD NOTE 001</span> &nbsp; / &nbsp; THE QUIET BETWEEN</p>
+            <h1 id="page-title">Find your way<br /><span>by the light.</span></h1>
+            <p class="intro-description">
+              A small signal is waiting somewhere in the dark. Turn the mirrors.
+              Follow the filament. Bring it home.
+            </p>
+          </div>
+          <div class="intro-note" aria-label="A note from the operator">
+            <span class="note-icon" aria-hidden="true">✳</span>
+            <p>“Even the deepest dark<br />has a way through.”</p>
+            <span class="note-credit">— THE NIGHT WATCH</span>
+          </div>
+        </section>
+
+        <section class="mission" aria-labelledby="mission-title">
+          <div class="mission-heading">
+            <div class="mission-label">
+              <span class="eyebrow">YOUR PERISCOPE</span>
+              <h2 id="mission-title">A little light goes a long way.</h2>
+            </div>
+            <div class="mission-count" aria-live="polite">
+              <span class="count-value" id="mission-count">01 <span>/</span> 03</span>
+              <span class="count-label">CURRENT SIGNAL</span>
+            </div>
+          </div>
+
+          <div class="game-layout">
+            <div class="play-panel">
+              <div class="panel-topline">
+                <div class="panel-location">
+                  <span class="live-indicator" aria-hidden="true"></span>
+                  <span id="panel-label">SIGNAL 01 — THE FIRST GLIMMER</span>
+                </div>
+                <span class="panel-coordinates" id="coordinates">DEPTH 240 M</span>
+              </div>
+
+              <div class="puzzle-stage">
+                <div class="board-frame">
+                  <div
+                    class="game-board"
+                    id="game-board"
+                    role="group"
+                    aria-label="Filament puzzle board"
+                  >
+                    <svg
+                      class="beam-layer"
+                      id="beam-layer"
+                      viewBox="0 0 7 7"
+                      preserveAspectRatio="none"
+                      aria-hidden="true"
+                    >
+                      <polyline class="beam-halo" id="beam-halo" points="" />
+                      <polyline class="beam-line" id="beam-line" points="" />
+                      <circle class="beam-end" id="beam-end" cx="0" cy="0" r="0.09" />
+                    </svg>
+                    <div class="ray-grid" id="ray-grid"></div>
+                    <div class="edge-marker source-marker" id="source-marker" aria-hidden="true">
+                      <span>IN</span>
+                    </div>
+                    <div class="edge-marker target-marker" id="target-marker" aria-hidden="true">
+                      <span class="target-star">✳</span>
+                      <span>OUT</span>
+                    </div>
+                  </div>
+                  <div class="board-corner corner-top-left" aria-hidden="true"></div>
+                  <div class="board-corner corner-top-right" aria-hidden="true"></div>
+                  <div class="board-corner corner-bottom-left" aria-hidden="true"></div>
+                  <div class="board-corner corner-bottom-right" aria-hidden="true"></div>
+                </div>
+                <div class="axis-label axis-top" aria-hidden="true">
+                  <span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span><span>07</span>
+                </div>
+                <div class="axis-label axis-left" aria-hidden="true">
+                  <span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span>
+                </div>
+              </div>
+
+              <div class="panel-footer">
+                <p class="beam-status" id="beam-status" role="status" aria-live="polite">
+                  <span class="status-spark" aria-hidden="true">✳</span>
+                  <span id="status-text">The filament is waiting for you.</span>
+                </p>
+                <span class="panel-hint">TAP A MIRROR TO TURN IT</span>
+              </div>
+            </div>
+
+            <aside class="side-panel" aria-label="Mission controls">
+              <div class="receiver-card">
+                <div class="card-heading">
+                  <span class="eyebrow">THE SIGNAL</span>
+                  <span class="receiver-icon" aria-hidden="true">✳</span>
+                </div>
+                <p class="receiver-title" id="receiver-title">Somewhere, a light is on.</p>
+                <p class="receiver-description" id="receiver-description">
+                  Guide the filament to the receiver. It will be waiting at the edge.
+                </p>
+                <div class="receiver-readout">
+                  <span class="readout-label">RECEIVER</span>
+                  <span class="readout-value" id="receiver-readout">EAST · B2</span>
+                </div>
+              </div>
+
+              <div class="mirrors-card">
+                <div class="card-heading">
+                  <span class="eyebrow">YOUR MIRRORS</span>
+                  <span class="mirror-count" id="mirror-count">04 PIECES</span>
+                </div>
+                <p class="mirrors-instruction">Tap one to turn it. Each turn changes where the light goes.</p>
+                <div class="mirror-list" id="mirror-list" aria-label="Mirror controls"></div>
+              </div>
+
+              <div class="control-row">
+                <button class="button button-quiet" id="reset-button" type="button">
+                  <svg viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="M3.5 8a5.5 5.5 0 1 1 .8 4.8M3.5 4.5V8h3.5" />
+                  </svg>
+                  <span>Start over</span>
+                </button>
+                <button class="button button-primary" id="next-button" type="button" disabled>
+                  <span>Next signal</span>
+                  <svg viewBox="0 0 18 18" aria-hidden="true">
+                    <path d="M3 9h11M9 4l5 5-5 5" />
+                  </svg>
+                </button>
+              </div>
+              <p class="keyboard-hint">Prefer a keyboard? Tab to a mirror and press enter.</p>
+            </aside>
+          </div>
+        </section>
+
+        <footer class="page-footer">
+          <span>A QUIET LITTLE PUZZLE FOR THE DEEP.</span>
+          <span class="footer-credit">MADE FOR THE NIGHT WATCH <span>✳</span></span>
+        </footer>
+      </main>
+    </div>
+  </body>
+</html>
