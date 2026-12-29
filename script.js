@@ -43,6 +43,7 @@ const SECURITY_DRONE_RADIUS = 0.2;
 const SECURITY_PATROL_STEP_DURATION = 1.1;
 const TRAINING_MOVE_TARGET = { x: 3, y: 5 };
 const TRAINING_EXIT = { x: 3, y: 3 };
+const LEVEL_TWO_EXIT = { x: 5, y: 0 };
 const TRAINING_OBJECTIVES = {
   move: {
     step: "01 / 05",
@@ -75,6 +76,33 @@ const TRAINING_OBJECTIVES = {
     instruction: "You routed the beam, opened the door, and reached the exit. Continue to Signal 02.",
   },
 };
+const LEVEL_TWO_OBJECTIVES = {
+  puzzle: {
+    step: "01 / 04",
+    label: "ROUTE THE RECEIVERS",
+    instruction: "Guide the beam through relay E3, then C2, and into the south receiver.",
+  },
+  switchA: {
+    step: "02 / 04",
+    label: "OPEN THE TRANSFER GATE",
+    instruction: "Reach switch A at F2 and press E to open Door A at E4.",
+  },
+  switchB: {
+    step: "03 / 04",
+    label: "POWER THE EXIT",
+    instruction: "Cross Door A and reach switch B at D6 to open Door B at B6.",
+  },
+  exit: {
+    step: "04 / 04",
+    label: "REACH THE EXIT",
+    instruction: "Follow the east corridor through Door B at B6 to the exit at A6.",
+  },
+  complete: {
+    step: "COMPLETE",
+    label: "SIGNAL 02 COMPLETE",
+    instruction: "Both relays are lit, both gates are open, and the exit is reached. Continue to Signal 03.",
+  },
+};
 
 const missions = [
   {
@@ -93,15 +121,20 @@ const missions = [
     title: "A CURRENT BELOW",
     depth: "680 M",
     receiverTitle: "A voice beneath the current.",
-    description: "This signal has wandered. Follow its bends until it finds the surface.",
+    description: "Thread five mirrors through relay E3, relay C2, and the south receiver. Switches A and B open the route and exit.",
     source: { x: 0, y: 5, direction: "right" },
-    target: { edge: "bottom", x: 0, y: 6 },
+    target: { edge: "bottom", x: 1, y: 6 },
+    relays: [
+      { id: "R1", x: 2, y: 4 },
+      { id: "R2", x: 1, y: 2 },
+    ],
+    obstacles: [{ x: 4, y: 3, label: "sealed pressure crate" }],
     mirrors: [
       { x: 2, y: 5, orientation: "\\", solution: "/" },
       { x: 2, y: 2, orientation: "/", solution: "\\" },
       { x: 0, y: 2, orientation: "\\", solution: "/" },
-      { x: 4, y: 4, orientation: "\\", solution: "/" },
-      { x: 5, y: 2, orientation: "/", solution: "\\" },
+      { x: 0, y: 4, orientation: "/", solution: "\\" },
+      { x: 1, y: 4, orientation: "/", solution: "\\" },
     ],
   },
   {
@@ -169,6 +202,7 @@ let animationFrameId = null;
 let hoveredMirrorIndex = -1;
 let focusedMirrorIndex = -1;
 let trainingStep = "move";
+let levelTwoStep = "";
 const securityDrone = {
   routeIndex: 0,
   moveElapsed: 0,
@@ -198,6 +232,10 @@ function isTrainingMission() {
   return missionIndex === 0;
 }
 
+function isLevelTwoMission() {
+  return missionIndex === 1;
+}
+
 function getActiveLabDoors() {
   return isTrainingMission() ? LAB_DOORS.filter((door) => door.id === "A") : LAB_DOORS;
 }
@@ -212,12 +250,24 @@ function getActiveLabHazards() {
   return isTrainingMission() ? [] : LAB_HAZARDS;
 }
 
+function getMissionObstacles() {
+  return getMission().obstacles || [];
+}
+
 function isWalkable(x, y) {
   if (x < 0 || x >= BOARD_SIZE || y < 0 || y >= BOARD_SIZE) return false;
   const doorIsClosed = getActiveLabDoors().some(
     (door) => door.x === x && door.y === y && !door.open,
   );
-  return LAB_LAYOUT[y][x] !== "W" && !LAB_OBJECTS.has(`${x},${y}`) && !doorIsClosed;
+  const missionObstacle = getMissionObstacles().some(
+    (obstacle) => obstacle.x === x && obstacle.y === y,
+  );
+  return (
+    LAB_LAYOUT[y][x] !== "W" &&
+    !LAB_OBJECTS.has(`${x},${y}`) &&
+    !missionObstacle &&
+    !doorIsClosed
+  );
 }
 
 function getLabDoor(doorId) {
@@ -237,6 +287,16 @@ function canPlayerMoveTo(targetX, targetY) {
     trainingStep !== "exit"
   ) {
     return false;
+  }
+  if (isLevelTwoMission() && targetX === LEVEL_TWO_EXIT.x && targetY === LEVEL_TWO_EXIT.y) {
+    const exitDoor = getLabDoor("B");
+    if (
+      levelTwoStep !== "exit" ||
+      player.x !== exitDoor.x ||
+      player.y !== exitDoor.y
+    ) {
+      return false;
+    }
   }
 
   const startX = player.x + 0.5;
@@ -294,6 +354,7 @@ function formatGridCell(x, y) {
 
 function traceFilament() {
   const mission = getMission();
+  const relays = mission.relays || [];
   const direction = getDirectionVector(mission.source.direction);
   let { x, y } = mission.source;
   let mirrorLoop = false;
@@ -343,13 +404,27 @@ function traceFilament() {
       nextY >= BOARD_SIZE
     ) {
       const exitEdge = nextX < 0 ? "left" : nextX >= BOARD_SIZE ? "right" : nextY < 0 ? "top" : "bottom";
-      const reachesTarget =
+      const reachesEdgeTarget =
         mission.target.edge === exitEdge &&
         x === mission.target.x &&
         y === mission.target.y;
+      const reachedRelays = new Set(
+        relays
+          .filter((relay) => pathCells.has(`${relay.x},${relay.y}`))
+          .map((relay) => relay.id),
+      );
+      const reachesTarget = reachesEdgeTarget && reachedRelays.size === relays.length;
 
       points.push(getExitPoint(x, y, direction));
-      return { points, pathCells, mirrorHits, reachesTarget, mirrorLoop: false };
+      return {
+        points,
+        pathCells,
+        mirrorHits,
+        reachesEdgeTarget,
+        reachedRelays,
+        reachesTarget,
+        mirrorLoop: false,
+      };
     }
 
     x = nextX;
@@ -357,7 +432,15 @@ function traceFilament() {
     points.push({ x: x + 0.5, y: y + 0.5 });
   }
 
-  return { points, pathCells, mirrorHits, reachesTarget: false, mirrorLoop };
+  return {
+    points,
+    pathCells,
+    mirrorHits,
+    reachesEdgeTarget: false,
+    reachedRelays: new Set(),
+    reachesTarget: false,
+    mirrorLoop,
+  };
 }
 
 function formatReceiver(target) {
@@ -425,17 +508,42 @@ function drawLaboratory(cellSize) {
     }
   }
 
+  getMissionObstacles().forEach((obstacle) => {
+    drawWallEquipment(
+      obstacle.x * cellSize,
+      obstacle.y * cellSize,
+      cellSize,
+      obstacle.label,
+    );
+  });
   getActiveLabDoors().forEach((door) => drawLabDoor(door, cellSize));
   getActiveLabSwitches().forEach((labSwitch) => drawLabSwitch(labSwitch, cellSize));
   getActiveLabHazards().forEach((hazard) => drawElectricHazard(hazard, cellSize, animationTime));
   if (isTrainingMission()) {
-    drawTrainingExit(cellSize, trainingStep === "exit" || trainingStep === "complete");
+    drawMissionExit(
+      TRAINING_EXIT,
+      cellSize,
+      trainingStep === "exit" || trainingStep === "complete",
+    );
     if (trainingStep === "move") {
       drawTrainingMarker(TRAINING_MOVE_TARGET, "MOVE", cellSize, animationTime);
     } else if (trainingStep === "switch") {
       drawTrainingMarker(LAB_SWITCHES[0], "USE", cellSize, animationTime);
     } else if (trainingStep === "exit") {
       drawTrainingMarker(TRAINING_EXIT, "GO", cellSize, animationTime);
+    }
+  } else if (isLevelTwoMission()) {
+    drawMissionExit(
+      LEVEL_TWO_EXIT,
+      cellSize,
+      levelTwoStep === "exit" || levelTwoStep === "complete",
+    );
+    if (levelTwoStep === "switchA") {
+      drawTrainingMarker(LAB_SWITCHES[0], "A", cellSize, animationTime);
+    } else if (levelTwoStep === "switchB") {
+      drawTrainingMarker(LAB_SWITCHES[1], "B", cellSize, animationTime);
+    } else if (levelTwoStep === "exit") {
+      drawTrainingMarker(LEVEL_TWO_EXIT, "GO", cellSize, animationTime);
     }
   }
 }
@@ -463,9 +571,9 @@ function drawTrainingMarker(target, label, cellSize, time) {
   context.restore();
 }
 
-function drawTrainingExit(cellSize, unlocked) {
-  const left = TRAINING_EXIT.x * cellSize;
-  const top = TRAINING_EXIT.y * cellSize;
+function drawMissionExit(exit, cellSize, unlocked) {
+  const left = exit.x * cellSize;
+  const top = exit.y * cellSize;
   const inset = cellSize * 0.12;
 
   context.save();
@@ -875,6 +983,38 @@ function drawReceiverSocket(cellSize, time, reachesTarget) {
   context.restore();
 }
 
+function drawReceiverRelays(cellSize, time, trace) {
+  const relays = getMission().relays || [];
+  relays.forEach((relay, index) => {
+    const centerX = (relay.x + 0.5) * cellSize;
+    const centerY = (relay.y + 0.5) * cellSize;
+    const reached = trace.reachedRelays.has(relay.id);
+    const pulse = 0.76 + (Math.sin(time * 4 + index) + 1) * 0.1;
+    const color = reached ? "#62ffe1" : "#f2c978";
+
+    context.save();
+    context.beginPath();
+    context.arc(centerX, centerY, cellSize * 0.31, 0, Math.PI * 2);
+    context.strokeStyle = color;
+    context.lineWidth = Math.max(1.5, cellSize * 0.035);
+    context.globalAlpha = reached ? 1 : pulse;
+    context.shadowColor = color;
+    context.shadowBlur = reached ? 10 : 5;
+    context.stroke();
+
+    context.beginPath();
+    context.arc(centerX, centerY, cellSize * 0.075, 0, Math.PI * 2);
+    context.fillStyle = color;
+    context.globalAlpha = reached ? 1 : 0.7;
+    context.fill();
+    context.font = `600 ${Math.max(7, cellSize * 0.13)}px "DM Mono", monospace`;
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(String(index + 1), centerX, centerY + cellSize * 0.19);
+    context.restore();
+  });
+}
+
 function drawBeamArrows(points, cellSize) {
   context.save();
   context.strokeStyle = "rgba(218, 255, 252, 0.85)";
@@ -1141,6 +1281,8 @@ function drawBoard(trace = currentTrace, time = animationTime) {
   context.fill();
   context.shadowBlur = 0;
 
+  drawReceiverRelays(cellSize, time, trace);
+
   mirrors.forEach((mirror, index) => {
     const hit = trace.mirrorHits ? trace.mirrorHits.get(index) : null;
     drawPeriscopeMirror(mirror, index, cellSize, time, hit);
@@ -1334,7 +1476,7 @@ function updateGame(deltaTime) {
     player.y = player.targetY;
     player.moving = false;
     player.tilt = 0;
-    updateTrainingProgress();
+    updateMissionProgress();
     if (!startNextPlayerMove()) updatePlayerReadout();
   }
 }
@@ -1388,44 +1530,80 @@ function resolveThreatContact() {
   return false;
 }
 
-function updateTrainingProgress() {
-  if (!isTrainingMission()) {
+function updateMissionProgress() {
+  let objective;
+  let previousStep;
+
+  if (isTrainingMission()) {
+    previousStep = trainingStep;
+    if (
+      trainingStep === "move" &&
+      player.x === TRAINING_MOVE_TARGET.x &&
+      player.y === TRAINING_MOVE_TARGET.y
+    ) {
+      trainingStep = "mirror";
+    } else if (trainingStep === "mirror" && mirrors[0].orientation === "/") {
+      trainingStep = "beam";
+    } else if (trainingStep === "beam" && currentTrace.reachesTarget) {
+      trainingStep = "switch";
+    } else if (trainingStep === "switch" && getLabDoor("A").open) {
+      trainingStep = "exit";
+    } else if (
+      trainingStep === "exit" &&
+      player.x === TRAINING_EXIT.x &&
+      player.y === TRAINING_EXIT.y
+    ) {
+      trainingStep = "complete";
+    }
+    objective = TRAINING_OBJECTIVES[trainingStep];
+  } else if (isLevelTwoMission()) {
+    previousStep = levelTwoStep;
+    if (levelTwoStep === "puzzle" && solved) {
+      levelTwoStep = "switchA";
+    } else if (levelTwoStep === "switchA" && getLabDoor("A").open) {
+      levelTwoStep = "switchB";
+    } else if (levelTwoStep === "switchB" && getLabDoor("B").open) {
+      levelTwoStep = "exit";
+    } else if (
+      levelTwoStep === "exit" &&
+      player.x === LEVEL_TWO_EXIT.x &&
+      player.y === LEVEL_TWO_EXIT.y
+    ) {
+      levelTwoStep = "complete";
+    }
+    objective = LEVEL_TWO_OBJECTIVES[levelTwoStep];
+  } else {
     cells.trainingObjective.hidden = true;
     return;
   }
 
-  if (
-    trainingStep === "move" &&
-    player.x === TRAINING_MOVE_TARGET.x &&
-    player.y === TRAINING_MOVE_TARGET.y
-  ) {
-    trainingStep = "mirror";
-  } else if (trainingStep === "mirror" && mirrors[0].orientation === "/") {
-    trainingStep = "beam";
-  } else if (trainingStep === "beam" && currentTrace.reachesTarget) {
-    trainingStep = "switch";
-  } else if (trainingStep === "switch" && getLabDoor("A").open) {
-    trainingStep = "exit";
-  } else if (
-    trainingStep === "exit" &&
-    player.x === TRAINING_EXIT.x &&
-    player.y === TRAINING_EXIT.y
-  ) {
-    trainingStep = "complete";
-  }
-
-  const objective = TRAINING_OBJECTIVES[trainingStep];
   cells.trainingObjective.hidden = false;
   cells.trainingStep.textContent = `${objective.step} · ${objective.label}`;
   cells.trainingInstruction.textContent = objective.instruction;
-  setStatus(objective.instruction, trainingStep === "complete" ? "success" : "");
+  const currentStep = isTrainingMission() ? trainingStep : levelTwoStep;
+  if (isTrainingMission() || currentStep !== previousStep) {
+    setStatus(objective.instruction, currentStep === "complete" ? "success" : "");
+  }
   drawBoard(currentTrace, animationTime);
+  updateNextButton();
+}
 
-  const trainingComplete = trainingStep === "complete";
-  cells.nextButton.disabled = !started || !solved || !trainingComplete;
-  cells.nextButton.querySelector("span").textContent = trainingComplete
-    ? "Next signal"
-    : "Reach the exit";
+function updateNextButton() {
+  const isGuidedMission = isTrainingMission() || isLevelTwoMission();
+  const objectiveComplete =
+    (isTrainingMission() && trainingStep === "complete") ||
+    (isLevelTwoMission() && levelTwoStep === "complete");
+  const waitingForExit = isGuidedMission && !objectiveComplete;
+  const finalMission = missionIndex === missions.length - 1;
+
+  cells.nextButton.disabled = !started || !solved || waitingForExit || finalMission;
+  cells.nextButton.querySelector("span").textContent = waitingForExit
+    ? "Reach the exit"
+    : finalMission
+      ? solved
+        ? "All signals found"
+        : "Final signal"
+      : "Next signal";
 }
 
 function restartAfterContact(message) {
@@ -1503,17 +1681,30 @@ function toggleLabSwitch(index) {
 
   const labSwitch = LAB_SWITCHES[index];
   if (!labSwitch) return;
-  if (isTrainingMission() && (trainingStep !== "switch" || labSwitch.id !== "A")) {
+  if (
+    isTrainingMission() &&
+    (trainingStep !== "switch" || labSwitch.id !== "A")
+  ) {
     setStatus("Follow the training objective before using this switch.");
     return;
   }
   if (
-    isTrainingMission() &&
+    isLevelTwoMission() &&
+    !(
+      (levelTwoStep === "switchA" && labSwitch.id === "A") ||
+      (levelTwoStep === "switchB" && labSwitch.id === "B")
+    )
+  ) {
+    setStatus("Follow the receiver and gate objectives before using this switch.");
+    return;
+  }
+  if (
+    (isTrainingMission() || isLevelTwoMission()) &&
     Math.abs(labSwitch.x - Math.round(player.x)) +
       Math.abs(labSwitch.y - Math.round(player.y)) >
       1
   ) {
-    setStatus("Move beside switch A before activating it.");
+    setStatus(`Move beside switch ${labSwitch.id} before activating it.`);
     return;
   }
 
@@ -1674,6 +1865,10 @@ function updateBoard() {
         "success",
       );
     }
+  } else if (isLevelTwoMission() && currentTrace.reachesEdgeTarget) {
+    setStatus(
+      `South receiver reached; ${currentTrace.reachedRelays.size} of ${getMission().relays.length} relay receivers are lit.`,
+    );
   } else if (currentTrace.mirrorLoop) {
     setStatus("The filament is caught in a loop.", "loop");
   } else if (solved) {
@@ -1682,19 +1877,9 @@ function updateBoard() {
     setStatus("The filament is wandering. Try another mirror.");
   }
 
-  updateTrainingProgress();
+  updateMissionProgress();
   cells.startScreen.hidden = started;
-  const trainingComplete = !isTrainingMission() || trainingStep === "complete";
-  cells.nextButton.disabled =
-    !started || !solved || !trainingComplete || missionIndex === missions.length - 1;
-  cells.nextButton.querySelector("span").textContent =
-    isTrainingMission() && !trainingComplete
-      ? "Reach the exit"
-      : missionIndex === missions.length - 1
-      ? solved
-        ? "All signals found"
-        : "Final signal"
-      : "Next signal";
+  updateNextButton();
   cells.resetButton.disabled = !started;
   updateMirrorControls();
   cells.missionCount.innerHTML = `${String(missionIndex + 1).padStart(2, "0")} <span>/</span> 03`;
@@ -1886,6 +2071,7 @@ function handleCanvasPointerLeave() {
 function renderMission() {
   const mission = getMission();
   trainingStep = isTrainingMission() ? "move" : "";
+  levelTwoStep = isLevelTwoMission() ? "puzzle" : "";
   mirrors = mission.mirrors.map((mirror) => ({
     ...mirror,
     angle: getMirrorAngle(mirror.orientation),

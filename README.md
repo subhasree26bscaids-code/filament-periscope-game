@@ -22,4 +22,10 @@ filament-periscope-game/
 
 Select **Play** to enter Level 1, a safe training lab with on-screen objectives. Move to the marked pad, rotate the two periscopes to route the beam, activate switch A, then pass through Door A to the marked exit. Move Kestrel along the lab corridors with WASD or the arrow keys. Later signals add the patrolling red security drone and sparking electric floor; contact restarts the current signal and closes its doors. Activate a nearby switch with **E** or click its panel while standing beside it; each switch controls its matching lettered door. The switch readout and door lighting show their current state. Click a mirror on the canvas or its **TURN** control to rotate it; press **1–5** to rotate a numbered mirror. Each mirror shows its diagonal and, when hit by the beam, its outgoing direction. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
 
+## Level 2 walkthrough
+
+Route the beam through relay **E3**, then **C2**, and into the south receiver at **G02**. The five-mirror solution is: `1 /`, `2 \`, `3 /`, `4 \`, `5 \`. This sends the beam north from F3, west from C3, south from C1, east from E1, and south from E2.
+
+After the beam locks, reach switch A at **F2** to open Door A at **E4**. Cross that door and the east platform to switch B at **D6**; it opens Door B at **B6**. Follow the corridor north through Door B to the exit at **A6**. Avoid the electric floor at **F5** and the sealed pressure crate at **D5**.
+
 The canvas uses `requestAnimationFrame` for its signal animation, resizes with the board, and pauses when the tab is hidden or reduced motion is enabled.
