@@ -72,7 +72,7 @@
           </div>
 
           <div class="game-layout">
-            <div class="play-panel">
+            <div class="play-panel game-container">
               <div class="panel-topline">
                 <div class="panel-location">
                   <span class="live-indicator" aria-hidden="true"></span>
@@ -89,24 +89,34 @@
                     role="group"
                     aria-label="Filament puzzle board"
                   >
-                    <svg
-                      class="beam-layer"
-                      id="beam-layer"
-                      viewBox="0 0 7 7"
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      <polyline class="beam-halo" id="beam-halo" points="" />
-                      <polyline class="beam-line" id="beam-line" points="" />
-                      <circle class="beam-end" id="beam-end" cx="0" cy="0" r="0.09" />
-                    </svg>
-                    <div class="ray-grid" id="ray-grid"></div>
+                    <canvas
+                      class="game-canvas"
+                      id="game-canvas"
+                      aria-label="The filament puzzle board. Use the mirror controls to turn a mirror."
+                      aria-describedby="mirrors-instruction"
+                    ></canvas>
                     <div class="edge-marker source-marker" id="source-marker" aria-hidden="true">
                       <span>IN</span>
                     </div>
                     <div class="edge-marker target-marker" id="target-marker" aria-hidden="true">
                       <span class="target-star">✳</span>
                       <span>OUT</span>
+                    </div>
+                    <div class="start-screen" id="start-screen">
+                      <span class="start-screen-symbol" aria-hidden="true">✳</span>
+                      <p class="start-screen-kicker">A QUIET LITTLE PUZZLE</p>
+                      <h3>Ready to follow the light?</h3>
+                      <p class="start-screen-copy">
+                        Turn the mirrors to guide the filament to its receiver.
+                        Take your time. There are three signals to find.
+                      </p>
+                      <button class="button button-primary start-button" id="start-button" type="button">
+                        <span>Start the expedition</span>
+                        <svg viewBox="0 0 18 18" aria-hidden="true">
+                          <path d="M3 9h11M9 4l5 5-5 5" />
+                        </svg>
+                      </button>
+                      <span class="start-screen-footnote">NO TIMER · JUST FOLLOW THE LIGHT</span>
                     </div>
                   </div>
                   <div class="board-corner corner-top-left" aria-hidden="true"></div>
@@ -127,7 +137,7 @@
                   <span class="status-spark" aria-hidden="true">✳</span>
                   <span id="status-text">The filament is waiting for you.</span>
                 </p>
-                <span class="panel-hint">TAP A MIRROR TO TURN IT</span>
+                <span class="panel-hint">CLICK A MIRROR TO TURN IT</span>
               </div>
             </div>
 
@@ -152,7 +162,9 @@
                   <span class="eyebrow">YOUR MIRRORS</span>
                   <span class="mirror-count" id="mirror-count">04 PIECES</span>
                 </div>
-                <p class="mirrors-instruction">Tap one to turn it. Each turn changes where the light goes.</p>
+                <p class="mirrors-instruction" id="mirrors-instruction">
+                  Click a mirror on the board, or use a numbered control to turn it.
+                </p>
                 <div class="mirror-list" id="mirror-list" aria-label="Mirror controls"></div>
               </div>
 

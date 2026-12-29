@@ -10,9 +10,9 @@ Open `index.html` in a modern browser. No build step, package install, or server
 
 ```text
 filament-periscope-game/
-|-- index.html        # Page structure and game interface
+|-- index.html        # Page structure, canvas, and start screen
 |-- style.css         # Layout, visual design, and responsive styles
-|-- script.js         # Puzzle data, beam tracing, and game controls
+|-- script.js         # Canvas rendering, puzzles, and game controls
 |-- assets/
 |   |-- audio/        # Optional sound effects
 |   |-- images/       # Optional illustrations and textures
@@ -20,4 +20,4 @@ filament-periscope-game/
 `-- README.md
 ```
 
-Click a mirror or focus its control and press Enter to rotate it. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
+Select **Start the expedition** to begin. Click a mirror on the canvas, or focus a numbered mirror control and press Enter. Use **Start over** to reset a signal and **Next signal** when its receiver lights up.
