@@ -98,6 +98,7 @@ const player = {
   targetY: 6,
   moveElapsed: 0,
   moving: false,
+  moveQueue: [],
   moveDx: 1,
   moveDy: 0,
   tilt: 0,
@@ -447,7 +448,7 @@ function updateGame(deltaTime) {
     player.y = player.targetY;
     player.moving = false;
     player.tilt = 0;
-    updatePlayerReadout();
+    if (!startNextPlayerMove()) updatePlayerReadout();
   }
 }
 
@@ -466,12 +467,10 @@ function updatePlayerReadout() {
   cells.pilotLocation.textContent = `${started ? "GRID" : "DOCKED"} · ${gridPosition}`;
 }
 
-function movePlayer(dx, dy) {
-  if (!started || player.moving) return;
-
+function beginPlayerMove(dx, dy) {
   const targetX = Math.max(0, Math.min(BOARD_SIZE - 1, Math.round(player.x) + dx));
   const targetY = Math.max(0, Math.min(BOARD_SIZE - 1, Math.round(player.y) + dy));
-  if (targetX === player.x && targetY === player.y) return;
+  if (targetX === player.x && targetY === player.y) return false;
 
   player.startX = player.x;
   player.startY = player.y;
@@ -492,6 +491,28 @@ function movePlayer(dx, dy) {
     updatePlayerReadout();
     updateBoard();
   }
+
+  return true;
+}
+
+function startNextPlayerMove() {
+  while (player.moveQueue.length) {
+    const nextMove = player.moveQueue.shift();
+    if (beginPlayerMove(nextMove.dx, nextMove.dy)) return true;
+  }
+
+  return false;
+}
+
+function movePlayer(dx, dy) {
+  if (!started) return;
+
+  if (player.moving) {
+    if (player.moveQueue.length < 4) player.moveQueue.push({ dx, dy });
+    return;
+  }
+
+  beginPlayerMove(dx, dy);
 }
 
 function handlePlayerKeydown(event) {
@@ -547,6 +568,7 @@ function handleMotionPreferenceChange() {
     player.y = player.targetY;
     player.moving = false;
     player.tilt = 0;
+    player.moveQueue = [];
     updatePlayerReadout();
     updateBoard();
   } else if (!motionPreference.matches) {
@@ -688,6 +710,7 @@ function renderMission() {
   player.targetY = 6;
   player.moveElapsed = 0;
   player.moving = false;
+  player.moveQueue = [];
   player.tilt = 0;
 
   cells.panelLabel.textContent = `SIGNAL ${String(missionIndex + 1).padStart(2, "0")} — ${mission.title}`;
