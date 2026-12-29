@@ -53,6 +53,7 @@ const TRAINING_MOVE_TARGET = { x: 3, y: 5 };
 const TRAINING_EXIT = { x: 3, y: 3 };
 const LEVEL_TWO_EXIT = { x: 5, y: 0 };
 const LEVEL_THREE_EXIT = { x: 3, y: 3 };
+const LEVEL_FOUR_EXIT = { x: 5, y: 0 };
 const TRAINING_OBJECTIVES = {
   move: {
     step: "01 / 05",
@@ -131,7 +132,34 @@ const LEVEL_THREE_OBJECTIVES = {
   complete: {
     step: "COMPLETE",
     label: "SIGNAL 03 COMPLETE",
-    instruction: "The receiver is lit and Kestrel reached the exit without detection. Expedition complete.",
+    instruction: "The receiver is lit and Kestrel reached the exit without detection. Continue to Signal 04.",
+  },
+};
+const LEVEL_FOUR_OBJECTIVES = {
+  puzzle: {
+    step: "01 / 04",
+    label: "CHARGE THE RECEIVERS",
+    instruction: "Route the beam through R1, R2, and R3 to energize the reactor bus.",
+  },
+  switchA: {
+    step: "02 / 04",
+    label: "CONNECT SWITCH A",
+    instruction: "Activate Switch A at F2 to route reactor power through Door A at E4.",
+  },
+  switchB: {
+    step: "03 / 04",
+    label: "LINK SWITCH B",
+    instruction: "Follow the reactor conduit to Switch B at D6 and energize Door B at B6.",
+  },
+  exit: {
+    step: "04 / 04",
+    label: "VENT THE REACTOR",
+    instruction: "Follow the powered exhaust route through Door B to the exit at A6. Avoid surge tiles.",
+  },
+  complete: {
+    step: "COMPLETE",
+    label: "REACTOR STABLE",
+    instruction: "All receivers are charged, both switches are linked, and the reactor exit is reached.",
   },
 };
 
@@ -187,6 +215,31 @@ const missions = [
       { x: 5, y: 5, orientation: "/", solution: "\\" },
     ],
   },
+  {
+    title: "THE SLEEPING REACTOR",
+    depth: "2,040 M",
+    receiverTitle: "Reactor power bus",
+    description: "Charge three energy receivers, link switches A and B, and reach the exhaust exit through the powered reactor corridor.",
+    source: { x: 0, y: 3, direction: "right" },
+    target: { edge: "bottom", x: 1, y: 6 },
+    relays: [
+      { id: "reactor-r1", label: "R1", x: 2, y: 2 },
+      { id: "reactor-r2", label: "R2", x: 4, y: 3 },
+      { id: "reactor-r3", label: "R3", x: 2, y: 4 },
+    ],
+    hazards: [
+      { x: 2, y: 5, type: "reactor surge" },
+      { x: 0, y: 4, type: "reactor surge" },
+    ],
+    obstacles: [{ x: 3, y: 5, kind: "reactor-core" }],
+    mirrors: [
+      { x: 2, y: 3, orientation: "\\", solution: "/" },
+      { x: 2, y: 1, orientation: "\\", solution: "/" },
+      { x: 4, y: 1, orientation: "/", solution: "\\" },
+      { x: 4, y: 4, orientation: "\\", solution: "/" },
+      { x: 1, y: 4, orientation: "\\", solution: "/" },
+    ],
+  },
 ];
 
 const cells = {
@@ -239,6 +292,7 @@ let focusedMirrorIndex = -1;
 let trainingStep = "move";
 let levelTwoStep = "";
 let levelThreeStep = "";
+let levelFourStep = "";
 const securityDrones = SECURITY_PATROL_ROUTES.map((route) => ({
   route,
   routeIndex: 0,
@@ -277,6 +331,10 @@ function isLevelThreeMission() {
   return missionIndex === 2;
 }
 
+function isLevelFourMission() {
+  return missionIndex === 3;
+}
+
 function getActiveLabDoors() {
   return isTrainingMission() || isLevelThreeMission()
     ? LAB_DOORS.filter((door) => door.id === "A")
@@ -291,13 +349,13 @@ function getActiveLabSwitches() {
 
 function getActiveLabHazards() {
   if (isTrainingMission()) return [];
-  return isLevelThreeMission()
+  return isLevelThreeMission() || isLevelFourMission()
     ? [...LAB_HAZARDS, ...getMission().hazards]
     : LAB_HAZARDS;
 }
 
 function getActiveSecurityDrones() {
-  if (isTrainingMission()) return [];
+  if (isTrainingMission() || isLevelFourMission()) return [];
   return isLevelThreeMission() ? securityDrones : securityDrones.slice(0, 1);
 }
 
@@ -339,10 +397,14 @@ function canPlayerMoveTo(targetX, targetY) {
   ) {
     return false;
   }
-  if (isLevelTwoMission() && targetX === LEVEL_TWO_EXIT.x && targetY === LEVEL_TWO_EXIT.y) {
+  if (
+    (isLevelTwoMission() || isLevelFourMission()) &&
+    targetX === LEVEL_TWO_EXIT.x &&
+    targetY === LEVEL_TWO_EXIT.y
+  ) {
     const exitDoor = getLabDoor("B");
     if (
-      levelTwoStep !== "exit" ||
+      (isLevelTwoMission() ? levelTwoStep !== "exit" : levelFourStep !== "exit") ||
       player.x !== exitDoor.x ||
       player.y !== exitDoor.y
     ) {
@@ -573,13 +635,18 @@ function drawLaboratory(cellSize) {
     }
   }
 
+  if (isLevelFourMission()) drawReactorCircuit(cellSize);
   getMissionObstacles().forEach((obstacle) => {
-    drawWallEquipment(
-      obstacle.x * cellSize,
-      obstacle.y * cellSize,
-      cellSize,
-      obstacle.label,
-    );
+    if (obstacle.kind === "reactor-core") {
+      drawReactorCore(obstacle, cellSize, animationTime);
+    } else {
+      drawWallEquipment(
+        obstacle.x * cellSize,
+        obstacle.y * cellSize,
+        cellSize,
+        obstacle.label,
+      );
+    }
   });
   getActiveLabDoors().forEach((door) => drawLabDoor(door, cellSize));
   getActiveLabSwitches().forEach((labSwitch) => drawLabSwitch(labSwitch, cellSize));
@@ -626,7 +693,96 @@ function drawLaboratory(cellSize) {
     } else if (levelThreeStep === "exit") {
       drawTrainingMarker(LEVEL_THREE_EXIT, "GO", cellSize, animationTime);
     }
+  } else if (isLevelFourMission()) {
+    drawMissionExit(
+      LEVEL_FOUR_EXIT,
+      cellSize,
+      levelFourStep === "exit" || levelFourStep === "complete",
+    );
+    if (levelFourStep === "switchA") {
+      drawTrainingMarker(LAB_SWITCHES[0], "A", cellSize, animationTime);
+    } else if (levelFourStep === "switchB") {
+      drawTrainingMarker(LAB_SWITCHES[1], "B", cellSize, animationTime);
+    } else if (levelFourStep === "exit") {
+      drawTrainingMarker(LEVEL_FOUR_EXIT, "GO", cellSize, animationTime);
+    }
   }
+}
+
+function drawReactorCircuit(cellSize) {
+  const path = [
+    { x: 1, y: 5 },
+    { x: 1, y: 4 },
+    { x: 2, y: 4 },
+    { x: 3, y: 4 },
+    { x: 3, y: 3 },
+    { x: 4, y: 3 },
+    { x: 5, y: 3 },
+  ];
+  const color = getLabDoor("B").open
+    ? "rgba(112, 255, 217, 0.6)"
+    : getLabDoor("A").open
+      ? "rgba(196, 139, 255, 0.58)"
+      : "rgba(196, 139, 255, 0.2)";
+
+  context.save();
+  context.beginPath();
+  path.forEach((point, index) => {
+    const centerX = (point.x + 0.5) * cellSize;
+    const centerY = (point.y + 0.5) * cellSize;
+    if (index === 0) context.moveTo(centerX, centerY);
+    else context.lineTo(centerX, centerY);
+  });
+  context.strokeStyle = color;
+  context.lineWidth = Math.max(2, cellSize * 0.045);
+  context.setLineDash([cellSize * 0.1, cellSize * 0.07]);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.stroke();
+  context.restore();
+}
+
+function drawReactorCore(obstacle, cellSize, time) {
+  const centerX = (obstacle.x + 0.5) * cellSize;
+  const centerY = (obstacle.y + 0.5) * cellSize;
+  const pulse = 0.8 + (Math.sin(time * 3) + 1) * 0.1;
+
+  context.save();
+  context.beginPath();
+  context.arc(centerX, centerY, cellSize * 0.35, 0, Math.PI * 2);
+  context.strokeStyle = `rgba(207, 139, 255, ${pulse})`;
+  context.lineWidth = Math.max(2, cellSize * 0.045);
+  context.setLineDash([cellSize * 0.11, cellSize * 0.07]);
+  context.lineDashOffset = -time * cellSize * 0.08;
+  context.shadowColor = "#c786ff";
+  context.shadowBlur = cellSize * 0.14;
+  context.stroke();
+  context.setLineDash([]);
+
+  const core = context.createRadialGradient(
+    centerX - cellSize * 0.06,
+    centerY - cellSize * 0.06,
+    cellSize * 0.015,
+    centerX,
+    centerY,
+    cellSize * 0.24,
+  );
+  core.addColorStop(0, "#f7e6ff");
+  core.addColorStop(0.35, "#cd83ff");
+  core.addColorStop(1, "#552d79");
+  context.beginPath();
+  context.arc(centerX, centerY, cellSize * 0.23, 0, Math.PI * 2);
+  context.fillStyle = core;
+  context.fill();
+  context.strokeStyle = "rgba(248, 223, 255, 0.78)";
+  context.lineWidth = Math.max(1, cellSize * 0.02);
+  context.stroke();
+  context.font = `600 ${Math.max(7, cellSize * 0.12)}px "DM Mono", monospace`;
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillStyle = "#f4dcff";
+  context.fillText("CORE", centerX, centerY + cellSize * 0.34);
+  context.restore();
 }
 
 function drawSecurityPatrolRoute(route, cellSize, index) {
@@ -707,11 +863,18 @@ function drawElectricHazard(hazard, cellSize, time) {
   const centerX = (hazard.x + 0.5) * cellSize;
   const centerY = (hazard.y + 0.5) * cellSize;
   const pulse = 0.68 + (Math.sin(time * 7) + 1) * 0.12;
+  const reactorSurge = hazard.type === "reactor surge";
+  const hazardColor = reactorSurge ? "#cd83ff" : "#ff5268";
+  const hazardFill = reactorSurge
+    ? `rgba(173, 92, 230, ${0.12 * pulse})`
+    : `rgba(255, 79, 103, ${0.1 * pulse})`;
 
   context.save();
-  context.fillStyle = `rgba(255, 79, 103, ${0.1 * pulse})`;
+  context.fillStyle = hazardFill;
   context.fillRect(hazard.x * cellSize, hazard.y * cellSize, cellSize, cellSize);
-  context.strokeStyle = `rgba(255, 111, 126, ${pulse})`;
+  context.strokeStyle = reactorSurge
+    ? `rgba(211, 160, 255, ${pulse})`
+    : `rgba(255, 111, 126, ${pulse})`;
   context.lineWidth = Math.max(1.5, cellSize * 0.035);
   context.setLineDash([cellSize * 0.07, cellSize * 0.06]);
   context.strokeRect(
@@ -727,11 +890,11 @@ function drawElectricHazard(hazard, cellSize, time) {
   context.lineTo(centerX - cellSize * 0.08, centerY + cellSize * 0.02);
   context.lineTo(centerX + cellSize * 0.06, centerY + cellSize * 0.02);
   context.lineTo(centerX - cellSize * 0.08, centerY + cellSize * 0.25);
-  context.strokeStyle = "#ffd7dc";
+  context.strokeStyle = reactorSurge ? "#f3ddff" : "#ffd7dc";
   context.lineWidth = Math.max(2, cellSize * 0.055);
   context.lineCap = "round";
   context.lineJoin = "round";
-  context.shadowColor = "#ff5268";
+  context.shadowColor = hazardColor;
   context.shadowBlur = cellSize * 0.16;
   context.stroke();
   context.restore();
@@ -1096,7 +1259,13 @@ function drawReceiverRelays(cellSize, time, trace) {
     const centerY = (relay.y + 0.5) * cellSize;
     const reached = trace.reachedRelays.has(relay.id);
     const pulse = 0.76 + (Math.sin(time * 4 + index) + 1) * 0.1;
-    const color = reached ? "#62ffe1" : "#f2c978";
+    const color = reached
+      ? isLevelFourMission()
+        ? "#e8bdff"
+        : "#62ffe1"
+      : isLevelFourMission()
+        ? "#c17be8"
+        : "#f2c978";
 
     context.save();
     context.beginPath();
@@ -1116,7 +1285,7 @@ function drawReceiverRelays(cellSize, time, trace) {
     context.font = `600 ${Math.max(7, cellSize * 0.13)}px "DM Mono", monospace`;
     context.textAlign = "center";
     context.textBaseline = "middle";
-    context.fillText(String(index + 1), centerX, centerY + cellSize * 0.19);
+    context.fillText(relay.label || String(index + 1), centerX, centerY + cellSize * 0.19);
     context.restore();
   });
 }
@@ -1610,7 +1779,7 @@ function resolveThreatContact() {
 
   const playerCenterX = player.x + 0.5;
   const playerCenterY = player.y + 0.5;
-  const hitHazard = getActiveLabHazards().some((hazard) => {
+  const hitHazard = getActiveLabHazards().find((hazard) => {
     const overlapsX =
       playerCenterX + PLAYER_COLLISION_HALF_SIZE > hazard.x &&
       playerCenterX - PLAYER_COLLISION_HALF_SIZE < hazard.x + 1;
@@ -1621,7 +1790,8 @@ function resolveThreatContact() {
   });
 
   if (hitHazard) {
-    restartAfterContact("Electric floor contacted. Signal restarted.");
+    const hazardName = hitHazard.type === "reactor surge" ? "Reactor surge" : "Electric floor";
+    restartAfterContact(`${hazardName} contacted. Signal restarted.`);
     return true;
   }
 
@@ -1697,6 +1867,22 @@ function updateMissionProgress() {
       levelThreeStep = "complete";
     }
     objective = LEVEL_THREE_OBJECTIVES[levelThreeStep];
+  } else if (isLevelFourMission()) {
+    previousStep = levelFourStep;
+    if (levelFourStep === "puzzle" && solved) {
+      levelFourStep = "switchA";
+    } else if (levelFourStep === "switchA" && getLabDoor("A").open) {
+      levelFourStep = "switchB";
+    } else if (levelFourStep === "switchB" && getLabDoor("B").open) {
+      levelFourStep = "exit";
+    } else if (
+      levelFourStep === "exit" &&
+      player.x === LEVEL_FOUR_EXIT.x &&
+      player.y === LEVEL_FOUR_EXIT.y
+    ) {
+      levelFourStep = "complete";
+    }
+    objective = LEVEL_FOUR_OBJECTIVES[levelFourStep];
   } else {
     cells.trainingObjective.hidden = true;
     return;
@@ -1709,7 +1895,9 @@ function updateMissionProgress() {
     ? trainingStep
     : isLevelTwoMission()
       ? levelTwoStep
-      : levelThreeStep;
+      : isLevelThreeMission()
+        ? levelThreeStep
+        : levelFourStep;
   if (isTrainingMission() || currentStep !== previousStep) {
     setStatus(objective.instruction, currentStep === "complete" ? "success" : "");
   }
@@ -1719,11 +1907,15 @@ function updateMissionProgress() {
 
 function updateNextButton() {
   const isGuidedMission =
-    isTrainingMission() || isLevelTwoMission() || isLevelThreeMission();
+    isTrainingMission() ||
+    isLevelTwoMission() ||
+    isLevelThreeMission() ||
+    isLevelFourMission();
   const objectiveComplete =
     (isTrainingMission() && trainingStep === "complete") ||
     (isLevelTwoMission() && levelTwoStep === "complete") ||
-    (isLevelThreeMission() && levelThreeStep === "complete");
+    (isLevelThreeMission() && levelThreeStep === "complete") ||
+    (isLevelFourMission() && levelFourStep === "complete");
   const waitingForExit = isGuidedMission && !objectiveComplete;
   const finalMission = missionIndex === missions.length - 1;
 
@@ -1834,7 +2026,20 @@ function toggleLabSwitch(index) {
     return;
   }
   if (
-    (isTrainingMission() || isLevelTwoMission() || isLevelThreeMission()) &&
+    isLevelFourMission() &&
+    !(
+      (levelFourStep === "switchA" && labSwitch.id === "A") ||
+      (levelFourStep === "switchB" && labSwitch.id === "B")
+    )
+  ) {
+    setStatus("Charge the receiver bus and follow the reactor switch sequence.");
+    return;
+  }
+  if (
+    (isTrainingMission() ||
+      isLevelTwoMission() ||
+      isLevelThreeMission() ||
+      isLevelFourMission()) &&
     Math.abs(labSwitch.x - Math.round(player.x)) +
       Math.abs(labSwitch.y - Math.round(player.y)) >
       1
@@ -2004,6 +2209,10 @@ function updateBoard() {
     setStatus(
       `South receiver reached; ${currentTrace.reachedRelays.size} of ${getMission().relays.length} relay receivers are lit.`,
     );
+  } else if (isLevelFourMission() && currentTrace.reachesEdgeTarget) {
+    setStatus(
+      `Reactor collector reached; ${currentTrace.reachedRelays.size} of ${getMission().relays.length} receivers are charged.`,
+    );
   } else if (currentTrace.mirrorLoop) {
     setStatus("The filament is caught in a loop.", "loop");
   } else if (solved) {
@@ -2017,7 +2226,7 @@ function updateBoard() {
   updateNextButton();
   cells.resetButton.disabled = !started;
   updateMirrorControls();
-  cells.missionCount.innerHTML = `${String(missionIndex + 1).padStart(2, "0")} <span>/</span> 03`;
+  cells.missionCount.innerHTML = `${String(missionIndex + 1).padStart(2, "0")} <span>/</span> ${String(missions.length).padStart(2, "0")}`;
 }
 
 function getMirrorAtPoint(clientX, clientY) {
@@ -2208,7 +2417,7 @@ function renderMission() {
   trainingStep = isTrainingMission() ? "move" : "";
   levelTwoStep = isLevelTwoMission() ? "puzzle" : "";
   levelThreeStep = isLevelThreeMission() ? "puzzle" : "";
-  levelThreeStep = isLevelThreeMission() ? "puzzle" : "";
+  levelFourStep = isLevelFourMission() ? "puzzle" : "";
   mirrors = mission.mirrors.map((mirror) => ({
     ...mirror,
     angle: getMirrorAngle(mirror.orientation),

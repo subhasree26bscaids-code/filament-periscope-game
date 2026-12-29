@@ -1,6 +1,6 @@
 # Filament Periscope
 
-A small, standalone mirror-routing puzzle made with plain HTML, CSS, and JavaScript. Turn the mirrors to guide the glowing filament from the periscope to the receiver and find all three signals.
+A small, standalone mirror-routing puzzle made with plain HTML, CSS, and JavaScript. Turn the mirrors to guide the glowing filament from the periscope to the receiver and find all four signals.
 
 ## Run the game
 
@@ -33,5 +33,11 @@ After the beam locks, reach switch A at **F2** to open Door A at **E4**. Cross t
 The north receiver is at **A01**. The five-mirror solution is `1 \`, `2 /`, `3 \`, `4 /`, `5 \`. Two security drones follow the red dashed patrol tracks, and three electric floors are at **F1**, **F5**, and **E5**. Any drone or hazard contact restarts the entire signal and closes Door A.
 
 After routing the beam, move left twice from **G4** to **G2** and press **E** to activate nearby switch A at **F2**. Return right to **G4** and wait until drone 2 leaves **F4**; then go north through **F4** and Door A at **E4** to the exit at **D4**. Take your time—contact resets the beam objective too.
+
+## Level 4 reactor route
+
+The reactor beam enters from **D1** and exits at **G02**. Set the mirrors to `1 /`, `2 /`, `3 \`, `4 /`, `5 /` to light receivers **R1** at **C3**, **R2** at **D5**, and **R3** at **E3**, then reach the south collector. The marked reactor core at **F4** blocks the route through the middle of the lab.
+
+Avoid the reactor surges at **F3** and **E1**, plus the electric floor at **F5**. From the starting tile **G4**, move left to **G2**, then up to switch A at **F2** and press **E**. Follow the dashed reactor conduit north and east through Door A at **E4** to switch B at **D6**. Activate B to open Door B at **B6**, then move north through it to the exhaust exit at **A6**. Contact with any surge or electric floor restarts the beam puzzle and closes both doors.
 
 The canvas uses `requestAnimationFrame` for its signal animation, resizes with the board, and pauses when the tab is hidden or reduced motion is enabled.
